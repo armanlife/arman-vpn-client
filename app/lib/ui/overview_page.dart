@@ -1658,7 +1658,7 @@ class _PhoneHome extends StatelessWidget {
                     );
                   },
                 ),
-              ] else if (settings.showAppModeSwitch &&
+              ] else if (!Platform.isAndroid &&
                   (status.systemProxySupported || status.tunSupported)) ...[
                 Center(
                   child: _ModeSwitch(
