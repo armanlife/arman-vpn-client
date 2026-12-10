@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -300,8 +301,54 @@ func (o *RoutedOpener) openPush(authority, clientKey string) (conn net.Conn, ok 
 	return countRouted(conn, &o.meter.directUp, &o.meter.directDown, RouteDirect), true
 }
 
+// validHostName reports whether host is an IP literal or an LDH
+// hostname (labels of letters, digits and hyphens, optionally with a
+// trailing dot). Client-supplied names are held to this shape: the H1
+// upstream writes the authority into a CONNECT request line by
+// concatenation, so controls, spaces, '@' or '_' in it are an
+// injection risk, not a name. (Internationalized names arrive
+// punycode-encoded from real clients, which this accepts.)
+func validHostName(host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		return true
+	}
+	host = strings.TrimSuffix(host, ".")
+	if len(host) == 0 || len(host) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// validAuthority reports whether authority is host:port with a valid
+// host name (above) and a numeric port in 1..65535.
+func validAuthority(authority string) bool {
+	host, port, err := net.SplitHostPort(authority)
+	if err != nil || host == "" {
+		return false
+	}
+	n, err := strconv.ParseUint(port, 10, 32)
+	if err != nil || n == 0 || n > 65535 {
+		return false
+	}
+	return validHostName(host)
+}
+
 // OpenTunnelForClient keeps the client affinity of the upstream pool.
 func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Conn, error) {
+	if !validAuthority(authority) {
+		return nil, fmt.Errorf("invalid target %q", authority)
+	}
 	// A rule of the Proxy list keeps a connection on Mozilla: Google's
 	// push server too, which otherwise goes directly first.
 	pinned := false

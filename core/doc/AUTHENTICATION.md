@@ -12,7 +12,7 @@ Read [architecture](ARCHITECTURE.md) for call boundaries and [sessions](SESSIONS
 | OAuth refresh token | FxA refresh grant | Issued with offline access; stored with the access token |
 | Guardian ProxyPass | Fastly CONNECT `Proxy-Authorization` | Guardian response; process memory |
 | Fastly challenge cookies | Challenged account-API calls | Shared control-plane cookie jar, process memory |
-| Dashboard password | Dashboard login | bcrypt hash in `config.json`; sessions in memory |
+| Dashboard password | Dashboard login | bcrypt hash in `config.json`; sessions are signed cookies (400 days) under the persisted `dashboard.key`, revoked by rotating that key at logout |
 
 These values are not interchangeable. A ProxyPass update does not imply an OAuth refresh, and successful OAuth refresh does not prove a target CONNECT succeeded.
 

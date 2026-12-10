@@ -479,6 +479,8 @@
   "tunInstallWaiting": "正在等待安裝 TUN 服務的許可…",
   "tunInstallCancelled": "TUN 模式需要一次系統管理員權限。未取得權限，模式未變更。",
   "tunInstallFailed": "無法安裝 TUN 服務：{error}",
+  "tunServiceMissingExecutable": "缺少 TUN 服務程式：{path}",
+  "tunUnavailableHere": "此處無法使用 TUN 模式。",
   "tunStarting": "正在開啟 TUN 模式…",
   "tunFailed": "TUN 模式未能開啟，正在重試…",
   "tunLost": "TUN 模式意外停止，正在重試…",

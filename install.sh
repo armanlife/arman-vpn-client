@@ -289,7 +289,7 @@ ask() {
     echo "$default"
     return
   fi
-  [ -z "$default" ] || shown=" $DIM[$default]$OFF"
+  [ -z "$default" ] || shown=" ${DIM}[$default]$OFF"
   while :; do
     printf '\n%s%s%s %s%s%s%s: ' "$CYAN$BOLD" "$PROMPT" "$OFF" "$BOLD" "$question" "$OFF" "$shown" >/dev/tty
     read -r reply </dev/tty || reply=""

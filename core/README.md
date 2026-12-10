@@ -35,6 +35,20 @@ internal/config/         config.json schema, defaults, and the portable data fol
 internal/controlplane/   Shared HTTP client for all control-plane API calls
 internal/securefile/     Atomic owner-only writes for credentials and settings
 internal/resolver/       Configurable DNS (DoH, DoT, plain) for Mozilla's servers and APIs
+internal/routing/        Split-tunnel rules, regions, geo lists
+internal/egress/         Physical-interface binding for the core's own dials
+internal/tunservice/     TUN mode's privileged service (all platforms)
+internal/tunstack/       TUN device and userspace stack setup
+internal/tunapi/         Local API between the core and the TUN service
+internal/tun/            FakeDNS and the Android TUN helpers
+internal/wfp/            Windows Filtering Platform rules for TUN mode
+internal/warp/           Cloudflare WARP registration and SNI probing
+internal/evasion/        Relay/WARP reachability and ClientHello splitting
+internal/update/         Signed self-update download and install
+internal/signing/        Update signature checking (Ed25519)
+internal/netstate/       Network up/down reporting per platform
+internal/hellosplit/     ClientHello fragmentation
+internal/firefoxtls/     Firefox-shaped TLS ClientHello (uTLS)
 scripts/                 Linux systemd installer
 doc/                     Maintained guides
 ```
@@ -59,10 +73,10 @@ The development guides are in English. The public relay setup guide is in Persia
 
 ## Build and local verification
 
-Run commands from the project root. The module declares Go `1.27.2`. Dependency versions are pinned in [go.mod](go.mod) and [go.sum](go.sum).
+Run commands from this directory (`core/`, where [go.mod](go.mod) is). The module declares Go `1.27.2`. Dependency versions are pinned in [go.mod](go.mod) and [go.sum](go.sum).
 
 ```powershell
-go test -count=1 -timeout=180s ./...
+go test -count=1 -timeout=15m ./...
 go vet ./...
 ```
 
@@ -73,6 +87,11 @@ $env:GOOS = 'windows'; $env:GOARCH = 'amd64'; $env:CGO_ENABLED = '0'
 go generate ./cmd/arman-vpn-core   # icon and version information, after a version change
 go build -trimpath -o dist\arman-vpn-core.exe ./cmd/arman-vpn-core
 ```
+
+That build stamps version `0.0.0` and no update key (it will not take
+updates). For a versioned build add the release stamps, as
+`scripts/build-windows.ps1` does:
+`-ldflags "-X github.com/armanlife/arman-vpn-client/core/internal/version.Current=<version> -X github.com/armanlife/arman-vpn-client/core/internal/signing.Key=<base64 public key>"`.
 
 The ordinary test suite uses local fixtures and synthetic credentials. Real account tests require separate, explicit opt-in.
 

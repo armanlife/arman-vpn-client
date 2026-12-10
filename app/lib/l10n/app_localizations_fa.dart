@@ -1712,6 +1712,14 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
+  String tunServiceMissingExecutable(String path) {
+    return 'برنامه سرویس TUN پیدا نشد: $path';
+  }
+
+  @override
+  String get tunUnavailableHere => 'حالت TUN در اینجا در دسترس نیست.';
+
+  @override
   String get tunStarting => 'در حال روشن کردن حالت TUN…';
 
   @override

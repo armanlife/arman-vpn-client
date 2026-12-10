@@ -498,6 +498,10 @@ func (s *dashboardServer) handleSettingsGet(w http.ResponseWriter, r *http.Reque
 	cfg := s.d.config()
 	required := cfg.Dashboard.Username != "" || s.d.tokenOnly.Load()
 	cfg.Dashboard.PasswordHash = ""
+	// Passwords are never served: an empty password on the way back means
+	// "unchanged" (updateSettings keeps the stored one).
+	cfg.Proxy.Password = ""
+	cfg.Network.UpstreamProxyPassword = ""
 	cfg.Accounts.Order = nil
 	writeJSON(w, http.StatusOK, settingsView{Config: cfg, LoginRequired: required, DataDir: s.d.paths.Dir, ProgramDir: config.ProgramDir()})
 }

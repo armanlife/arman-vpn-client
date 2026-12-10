@@ -479,6 +479,8 @@
   "tunInstallWaiting": "بانتظار الإذن لتثبيت خدمة TUN…",
   "tunInstallCancelled": "يحتاج وضع TUN إلى إذن المسؤول مرة واحدة. لم يُمنح الإذن، فلم يتغير الوضع.",
   "tunInstallFailed": "تعذّر تثبيت خدمة TUN: {error}",
+  "tunServiceMissingExecutable": "برنامج خدمة TUN مفقود: {path}",
+  "tunUnavailableHere": "وضع TUN غير متاح هنا.",
   "tunStarting": "جارٍ تشغيل وضع TUN…",
   "tunFailed": "تعذّر تشغيل وضع TUN. جارٍ المحاولة مرة أخرى…",
   "tunLost": "توقف وضع TUN فجأة. جارٍ المحاولة مرة أخرى…",

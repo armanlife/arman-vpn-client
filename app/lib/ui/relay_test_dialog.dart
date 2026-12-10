@@ -95,7 +95,9 @@ class _RelayTestDialogState extends State<_RelayTestDialog> {
           setState(() {
             _running = false;
             _error = error is CoreApiException
-                ? error.message
+                ? (error.code == 'relay-stream-ended'
+                      ? l.relayTestInterrupted
+                      : error.message)
                 : l.relayTestInterrupted;
           });
         },

@@ -1738,6 +1738,14 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String tunServiceMissingExecutable(String path) {
+    return 'Hiányzik a TUN szolgáltatás programja: $path';
+  }
+
+  @override
+  String get tunUnavailableHere => 'A TUN mód itt nem érhető el.';
+
+  @override
   String get tunStarting => 'A TUN mód indul…';
 
   @override

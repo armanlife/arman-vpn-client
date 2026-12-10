@@ -12,6 +12,7 @@ import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import 'format.dart';
+import 'motion.dart';
 import 'browser_signin.dart';
 import 'widgets.dart';
 
@@ -421,8 +422,11 @@ class _ServersPageState extends State<ServersPage> {
         // The progress and the line after it differ in height: the list
         // below moves softly between them.
         AnimatedSize(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
+          // Constant duration: flipping it via MediaQuery when animations
+          // toggle off mid-layout makes RenderAnimatedSize restart its
+          // animation during its own layout (framework assertion).
+          duration: const Duration(milliseconds: 220),
+          curve: ArmanMotion.easeInOut,
           alignment: AlignmentDirectional.topStart,
           child: _testing
               ? Padding(
@@ -807,11 +811,12 @@ class _ChoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Material(
-      color: selected
-          ? scheme.primary.withValues(alpha: 0.08)
-          : Colors.transparent,
-      child: InkWell(
+    return PressScale(
+      child: Material(
+        color: selected
+            ? scheme.primary.withValues(alpha: 0.08)
+            : Colors.transparent,
+        child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
@@ -865,6 +870,7 @@ class _ChoiceRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

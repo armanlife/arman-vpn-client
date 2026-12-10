@@ -51,10 +51,16 @@ class CoreUnavailable implements Exception {
 
 /// An error answer of the API (`{"error": "..."}` with a 4xx/5xx status).
 class CoreApiException implements Exception {
-  const CoreApiException(this.statusCode, this.message);
+  const CoreApiException(this.statusCode, this.message, {this.code = ''});
 
   final int statusCode;
   final String message;
+
+  /// Machine-readable kind for app-authored failures (a diagnostic
+  /// stream that ended), so the UI can word them in the user's
+  /// language instead of showing [message] as-is. Empty for the core's
+  /// own answers, whose text is the message.
+  final String code;
 
   @override
   String toString() => message;
@@ -498,6 +504,7 @@ class CoreApi {
                   : const CoreApiException(
                       0,
                       'The delay test connection ended unexpectedly.',
+                      code: 'delay-stream-ended',
                     ),
             );
           }
@@ -618,6 +625,7 @@ class CoreApi {
                   : const CoreApiException(
                       0,
                       'The relay diagnostic connection ended unexpectedly.',
+                      code: 'relay-stream-ended',
                     ),
             );
           }

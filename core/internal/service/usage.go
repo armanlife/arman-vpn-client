@@ -18,15 +18,21 @@ import (
 // Data usage: what the proxy's clients sent and received each day, through
 // Mozilla and directly (routing rules). The engine's counters
 // (proxy.Traffic) are sampled every few seconds and what they gained is
-// added to the day of the sample, in local time. Every day is kept in
-// usage.json until the usage is reset (a day is a few dozen bytes). Each
+// added to the day of the sample, in local time. The newest
+// maxUsageDays days are kept in usage.json (older days drop off as new
+// ones arrive, so the file - rewritten whole on every save - stays
+// bounded over years of uptime), until the usage is reset. Each
 // account's own use is Mozilla's (the Accounts page), so none is kept here.
 
 const (
 	usageSampleEvery = 5 * time.Second
 	// usageSaveEvery spaces the writes; a stopping engine and a stopping
-	// program write at once.
-	usageSaveEvery = time.Minute
+	// program write at once. Five minutes, not one: the file is rewritten
+	// whole, fsynced, each save, and a usage statistic loses nothing by
+	// the coarser cadence.
+	usageSaveEvery = 5 * time.Minute
+	// maxUsageDays bounds usage.json: a little over a year of history.
+	maxUsageDays = 400
 )
 
 // UsageBytes is what clients sent (up) and received (down).
@@ -92,7 +98,17 @@ func newUsageRecorder(path string) *usageRecorder {
 			u.data = usageFile{}
 		}
 	}
+	sort.Slice(u.data.Days, func(i, j int) bool { return u.data.Days[i].Date < u.data.Days[j].Date })
+	u.pruneLocked()
 	return u
+}
+
+// pruneLocked drops the oldest days beyond maxUsageDays. The caller
+// holds u.mu (or the recorder is not published yet, at load).
+func (u *usageRecorder) pruneLocked() {
+	if len(u.data.Days) > maxUsageDays {
+		u.data.Days = append([]*UsageDay(nil), u.data.Days[len(u.data.Days)-maxUsageDays:]...)
+	}
 }
 
 // note adds what the engine's counters t gained since the last sample to
@@ -128,6 +144,7 @@ func (u *usageRecorder) day(now time.Time) *UsageDay {
 	day := &UsageDay{Date: date}
 	u.data.Days = append(u.data.Days, day)
 	sort.Slice(u.data.Days, func(i, j int) bool { return u.data.Days[i].Date < u.data.Days[j].Date })
+	u.pruneLocked()
 	return day
 }
 
@@ -154,6 +171,7 @@ func (u *usageRecorder) save(now bool) {
 	if !u.dirty || (!now && time.Since(u.savedAt) < usageSaveEvery) {
 		return
 	}
+	u.pruneLocked()
 	raw, err := json.Marshal(u.data)
 	if err == nil {
 		err = securefile.WritePrivate(u.path, raw)

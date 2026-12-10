@@ -1737,6 +1737,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String tunServiceMissingExecutable(String path) {
+    return 'برنامج خدمة TUN مفقود: $path';
+  }
+
+  @override
+  String get tunUnavailableHere => 'وضع TUN غير متاح هنا.';
+
+  @override
   String get tunStarting => 'جارٍ تشغيل وضع TUN…';
 
   @override

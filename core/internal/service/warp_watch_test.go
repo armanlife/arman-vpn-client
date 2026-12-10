@@ -99,13 +99,20 @@ func TestWarpStrikeNeedsWarpToGetThrough(t *testing.T) {
 // started at once.
 func TestWarpDirectCheckForgetsStrikes(t *testing.T) {
 	d := startFakeWarp(t, "ready", time.Minute)
+	d.mu.Lock()
 	d.cfg.Network.WarpEnabled = true
-	memory := evasion.NetworkMemory()
-	memory.Note(warpDir, "AS1", false)
 	d.engine = &proxyEngine{}
 	d.engine.selected = proxy.Candidate{Addr: "server.example:443"}
+	d.mu.Unlock()
+	memory := evasion.NetworkMemory()
+	memory.Note(warpDir, "AS1", false)
 	oldEvery, oldReaches := directCheckEvery, directReaches
-	t.Cleanup(func() { directCheckEvery, directReaches = oldEvery, oldReaches })
+	t.Cleanup(func() {
+		// Stop the watcher before restoring the globals it reads.
+		d.stopOnce.Do(func() { close(d.stop) })
+		time.Sleep(100 * time.Millisecond)
+		directCheckEvery, directReaches = oldEvery, oldReaches
+	})
 	directCheckEvery = 20 * time.Millisecond
 	var reach atomic.Bool
 	directReaches = func(string) bool { return reach.Load() }
@@ -140,7 +147,9 @@ func fakeCarries(t *testing.T, ok bool) {
 // server's: WARP is stopped, so the next connection chooses the way anew.
 func TestWatchStopsWarpThatCarriesNothing(t *testing.T) {
 	d := startFakeWarp(t, "ready", time.Minute)
+	d.mu.Lock()
 	d.cfg.Network.WarpEnabled = true
+	d.mu.Unlock()
 	fakeCarries(t, false)
 	if d.blameServer(errors.New("i/o timeout")) {
 		t.Fatal("a server blamed while WARP was not checked")
@@ -156,7 +165,9 @@ func TestWatchStopsWarpThatCarriesNothing(t *testing.T) {
 // Through a WARP that carries traffic, the failures are the server's.
 func TestWatchBlamesServerWhenWarpCarries(t *testing.T) {
 	d := startFakeWarp(t, "ready", time.Minute)
+	d.mu.Lock()
 	d.cfg.Network.WarpEnabled = true
+	d.mu.Unlock()
 	fakeCarries(t, true)
 	if d.blameServer(errors.New("i/o timeout")) {
 		t.Fatal("a server blamed before WARP was checked")

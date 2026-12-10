@@ -21,9 +21,9 @@ func pingCountry(code string) serverlist.Country {
 // measured again on another network.
 func TestSlowLocationsAreSkippedForAWhile(t *testing.T) {
 	network := "home"
-	oldNetwork, oldPing := networkNow, pingLocations
-	t.Cleanup(func() { networkNow, pingLocations = oldNetwork, oldPing })
-	networkNow = func() (string, bool) { return network, true }
+	oldNetwork, oldPing := currentNetworkNowFunc(), pingLocations
+	t.Cleanup(func() { pingLocations = oldPing; setNetworkNow(oldNetwork) })
+	setNetworkNow(func() (string, bool) { return network, true })
 
 	figures := map[string]int64{"NL": 80, "US": 300, "JP": 0} // JP answers nothing
 	var measured []string
@@ -90,9 +90,9 @@ func TestSlowLocationsAreSkippedForAWhile(t *testing.T) {
 // The locations that answered fastest last time are measured first, and a
 // follower hears the order and each location as it comes.
 func TestMeasurementStartsWithLastFastestAndReportsProgress(t *testing.T) {
-	oldNetwork, oldPing := networkNow, pingLocations
-	t.Cleanup(func() { networkNow, pingLocations = oldNetwork, oldPing })
-	networkNow = func() (string, bool) { return "home", true }
+	oldNetwork, oldPing := currentNetworkNowFunc(), pingLocations
+	t.Cleanup(func() { pingLocations = oldPing; setNetworkNow(oldNetwork) })
+	setNetworkNow(func() (string, bool) { return "home", true })
 	pingLocations = func(_ context.Context, targets []proxy.Candidate, _ string, _ int, update func(proxy.LocationPing)) []proxy.LocationPing {
 		var out []proxy.LocationPing
 		for _, c := range targets {
@@ -124,12 +124,13 @@ func TestMeasurementStartsWithLastFastestAndReportsProgress(t *testing.T) {
 // through (a filtered one, before WARP): none is skipped next time. WARP
 // starting to carry the connections measures every location again too.
 func TestUnansweredNetworkAndWarpSkipNothing(t *testing.T) {
-	oldNetwork, oldPing := networkNow, pingLocations
+	oldNetwork, oldPing := currentNetworkNowFunc(), pingLocations
 	t.Cleanup(func() {
-		networkNow, pingLocations = oldNetwork, oldPing
+		pingLocations = oldPing
+		setNetworkNow(oldNetwork)
 		warpActive.Store(false)
 	})
-	networkNow = func() (string, bool) { return "home", true }
+	setNetworkNow(func() (string, bool) { return "home", true })
 	answers := false
 	var measured []string
 	pingLocations = func(_ context.Context, targets []proxy.Candidate, _ string, _ int, _ func(proxy.LocationPing)) []proxy.LocationPing {

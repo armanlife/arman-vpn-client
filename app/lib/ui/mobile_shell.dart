@@ -26,14 +26,18 @@ class MobileShell extends StatefulWidget {
     required this.core,
     required this.settings,
     required this.banner,
+    this.bannerVisible = false,
     this.noCore,
   });
 
   final CoreController core;
   final AppSettings settings;
 
-  /// Shown above the page when the core stopped answering.
+  /// Shown above the page when the core stopped answering. Always
+  /// mounted (it animates its own height); [bannerVisible] says whether
+  /// it currently takes space, for the top inset below.
   final Widget? banner;
+  final bool bannerVisible;
 
   /// Shown in place of the pages until the core first answers.
   final Widget? noCore;
@@ -151,7 +155,7 @@ class _MobileShellState extends State<MobileShell> {
       child: Scaffold(
         body: SafeArea(
           // The home page's hero reaches under the status bar.
-          top: _tab != 0 || widget.noCore != null || widget.banner != null,
+          top: _tab != 0 || widget.noCore != null || widget.bannerVisible,
           child: AnnouncementOverlay(
             settings: settings,
             onOpenUpdates: () =>

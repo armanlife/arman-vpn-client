@@ -11,7 +11,7 @@ import (
 func TestSettingsSummary(t *testing.T) {
 	cfg := config.Default()
 	got := settingsSummary(cfg)
-	for _, want := range []string{"transport=h2", "relay=off", "dns=default", "dns_fallback=on", "fragment=auto"} {
+	for _, want := range []string{"transport=h2", "relay=off", "dns=default", "dns_fallback=off", "fragment=auto"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("default settings %q lack %q", got, want)
 		}

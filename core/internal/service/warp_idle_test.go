@@ -40,13 +40,19 @@ func startFakeWarp(t *testing.T, mode string, grace time.Duration) *Daemon {
 	}
 	t.Setenv(fakeWarp, mode)
 	warp.SetBinary(bin)
-	oldGrace, oldCheck := warpIdleGrace, warpIdleCheck
-	warpIdleGrace, warpIdleCheck = grace, 50*time.Millisecond
+	oldGrace, oldCheck := time.Duration(warpIdleGrace.Load()), time.Duration(warpIdleCheck.Load())
+	warpIdleGrace.Store(int64(grace))
+	warpIdleCheck.Store(int64(50 * time.Millisecond))
 	t.Cleanup(func() {
+		// Stop this daemon's idle-WARP watcher before restoring the
+		// shared timing variables it reads (else: write vs read race).
+		d.stopOnce.Do(func() { close(d.stop) })
+		time.Sleep(120 * time.Millisecond) // watcher ticks at warpIdleCheck
 		warp.Default.Stop()
 		warp.SetBinary("")
 		warpActive.Store(false)
-		warpIdleGrace, warpIdleCheck = oldGrace, oldCheck
+		warpIdleGrace.Store(int64(oldGrace))
+		warpIdleCheck.Store(int64(oldCheck))
 	})
 	if _, err := warp.Default.StartWith(t.TempDir(), "", ""); err != nil {
 		t.Fatal(err)

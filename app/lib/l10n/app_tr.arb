@@ -479,6 +479,8 @@
   "tunInstallWaiting": "TUN hizmetini yüklemek için izin bekleniyor…",
   "tunInstallCancelled": "TUN modu bir kez yönetici izni gerektirir. İzin verilmedi, bu yüzden mod değişmedi.",
   "tunInstallFailed": "TUN hizmeti yüklenemedi: {error}",
+  "tunServiceMissingExecutable": "TUN hizmeti programı eksik: {path}",
+  "tunUnavailableHere": "TUN modu burada kullanılamıyor.",
   "tunStarting": "TUN modu açılıyor…",
   "tunFailed": "TUN modu açılamadı. Yeniden deneniyor…",
   "tunLost": "TUN modu beklenmedik şekilde kapandı. Yeniden deneniyor…",

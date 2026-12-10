@@ -128,6 +128,7 @@ func (e *echDialer) withoutECH(ctx context.Context, network, address string, why
 		e.report("refused", why)
 		return nil, fmt.Errorf("no ECH (network.api_relay_ech is require): %w", why)
 	}
+	logx.Warn("ECH unavailable, connecting without it (the relay name is visible to the network) target=%s err=%s", logx.Target(e.host), logx.Err(why))
 	raw, err := e.dial(ctx, network, address)
 	if err != nil {
 		return nil, err

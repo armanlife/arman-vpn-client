@@ -25,9 +25,11 @@ import (
 // can also be unzipped into another device's data folder by hand (with the
 // program stopped there). The logs, the routing lists, and downloaded
 // updates are left out: they are large and come back by themselves. So is
-// what only this run uses (the local token, the status file). backup.json at
-// its root says what made it. The accounts' passwords travel too, with the
-// key that decrypts them (accounts/secret.key).
+// what only this run uses (the local token, the status file) and the
+// dashboard session key: a restored install generates a fresh one (its
+// users sign in again) instead of sharing this install's signing key.
+// backup.json at its root says what made it. The accounts' passwords
+// travel too, with the key that decrypts them (accounts/secret.key).
 
 const (
 	backupInfoName = "backup.json"
@@ -46,6 +48,7 @@ var backupSkipped = map[string]bool{
 	"update":       true,
 	statusFileName: true,
 	localTokenName: true,
+	sessionKeyName: true,
 }
 
 // backupAccountFile matches an account file in a backup, at its root or

@@ -293,7 +293,9 @@ func TestAStalledDownloadFailsAndGoesOnLater(t *testing.T) {
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { close(release) })
 	t.Setenv(ServerEnv, srv.URL)
-	stallTimeout = 200 * time.Millisecond
+	// Generous for a loaded or filtered host: the timer starts before the
+	// request, so a slow first byte (not a stall) must not expire it.
+	stallTimeout = 3 * time.Second
 	t.Cleanup(func() { stallTimeout = time.Minute })
 	appDir, dataDir := appFolder(t, "1.0.0", false)
 	m := newManager(appDir, dataDir)
@@ -305,12 +307,16 @@ func TestAStalledDownloadFailsAndGoesOnLater(t *testing.T) {
 	if s.State != StateFailed || !strings.Contains(s.Error, "stopped receiving") {
 		t.Fatalf("%+v", s)
 	}
-	if time.Since(start) > 5*time.Second {
+	if time.Since(start) > 15*time.Second {
 		t.Fatalf("took %v", time.Since(start))
 	}
 	part := filepath.Join(dataDir, "update", "1.2.3", PackageFile()+".part")
 	if info, err := os.Stat(part); err != nil || info.Size() != 10 {
-		t.Fatalf("the partial download was not kept: %v", err)
+		size := int64(-1)
+		if info != nil {
+			size = info.Size()
+		}
+		t.Fatalf("the partial download was not kept: size=%d err=%v", size, err)
 	}
 
 	// Started again (here after a restart): it goes on from byte 10.

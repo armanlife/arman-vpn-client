@@ -479,6 +479,8 @@
   "tunInstallWaiting": "Đang chờ cho phép cài đặt dịch vụ TUN…",
   "tunInstallCancelled": "Chế độ TUN cần quyền quản trị một lần. Quyền không được cấp nên chế độ không thay đổi.",
   "tunInstallFailed": "Không thể cài đặt dịch vụ TUN: {error}",
+  "tunServiceMissingExecutable": "Thiếu chương trình dịch vụ TUN: {path}",
+  "tunUnavailableHere": "Chế độ TUN không khả dụng tại đây.",
   "tunStarting": "Đang bật chế độ TUN…",
   "tunFailed": "Không bật được chế độ TUN. Đang thử lại…",
   "tunLost": "Chế độ TUN đã dừng bất ngờ. Đang thử lại…",

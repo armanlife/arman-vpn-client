@@ -477,9 +477,7 @@ class _Log extends StatelessWidget {
                   icon: const Icon(Icons.copy_rounded, size: 18),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: lines.join('\n')));
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(l.logsCopied)));
+                    showToast(context, l.logsCopied);
                   },
                 ),
                 IconButton(

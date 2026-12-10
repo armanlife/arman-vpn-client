@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Cloud backup and device-to-device transfer (Android 12 and later), as
-     backup_rules.xml: everything but what the core makes again. -->
+     backup_rules.xml: settings/caches excluded, and account credentials,
+     core/config.json (upstream-proxy password) and crash/logcat files
+     never leave the device this way; use the in-app backup file instead. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="core/logs/" />
@@ -10,6 +12,11 @@
         <exclude domain="file" path="core/local-api.token" />
         <exclude domain="file" path="core/tun2socks.yml" />
         <exclude domain="file" path="core/update/" />
+        <exclude domain="file" path="core/accounts/" />
+        <exclude domain="file" path="core/config.json" />
+        <exclude domain="file" path="core/crash-app.txt" />
+        <exclude domain="file" path="core/crash-go.txt" />
+        <exclude domain="file" path="core/android-log.txt" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="core/logs/" />
@@ -19,5 +26,10 @@
         <exclude domain="file" path="core/local-api.token" />
         <exclude domain="file" path="core/tun2socks.yml" />
         <exclude domain="file" path="core/update/" />
+        <exclude domain="file" path="core/accounts/" />
+        <exclude domain="file" path="core/config.json" />
+        <exclude domain="file" path="core/crash-app.txt" />
+        <exclude domain="file" path="core/crash-go.txt" />
+        <exclude domain="file" path="core/android-log.txt" />
     </device-transfer>
 </data-extraction-rules>

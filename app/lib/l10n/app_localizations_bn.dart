@@ -1722,6 +1722,14 @@ class AppLocalizationsBn extends AppLocalizations {
   }
 
   @override
+  String tunServiceMissingExecutable(String path) {
+    return 'TUN পরিষেবা প্রোগ্রামটি অনুপস্থিত: $path';
+  }
+
+  @override
+  String get tunUnavailableHere => 'এখানে TUN মোড উপলব্ধ নয়।';
+
+  @override
   String get tunStarting => 'TUN মোড চালু হচ্ছে…';
 
   @override

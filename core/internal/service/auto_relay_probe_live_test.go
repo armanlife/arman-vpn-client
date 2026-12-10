@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
 	"testing"
 	"time"
@@ -26,20 +25,19 @@ func TestLiveRelayWorkerHealth(t *testing.T) {
 		t.Fatal("test manifest cannot be read")
 	}
 	var manifest struct {
-		Relays struct {
-			URLs []string `json:"urls"`
-		} `json:"relays"`
+		Relays json.RawMessage `json:"relays"`
 	}
-	if json.Unmarshal(data, &manifest) != nil || len(manifest.Relays.URLs) == 0 {
+	if json.Unmarshal(data, &manifest) != nil {
+		t.Fatal("test manifest cannot be read")
+	}
+	nodes := parseRelayNodes(manifest.Relays)
+	if len(nodes) == 0 {
 		t.Fatal("test manifest has no relays")
 	}
 	pool := newAutomaticRelays(config.Network{APIRelayECH: config.RelayECHOn})
-	for i, raw := range manifest.Relays.URLs {
+	for i, node := range nodes {
 		t.Run(fmt.Sprintf("relay-%d", i+1), func(t *testing.T) {
-			u, err := url.Parse(raw)
-			if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
-				t.Fatal("invalid test relay")
-			}
+			u := node.url
 			transport, err := pool.workerTransport(u)
 			if err != nil {
 				t.Fatal("worker transport cannot be created")
@@ -49,7 +47,7 @@ func TestLiveRelayWorkerHealth(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			if !pool.healthy(ctx, u, transport) {
+			if !pool.healthy(ctx, node, transport) {
 				t.Errorf("worker health failed host=%s", u.Hostname())
 			}
 		})

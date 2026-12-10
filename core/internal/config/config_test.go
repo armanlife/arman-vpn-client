@@ -56,8 +56,8 @@ func TestLoadKeepsDefaultsForOmittedFields(t *testing.T) {
 	if cfg.Proxy.IdleSleep.Duration() != DefaultIdleSleep {
 		t.Fatalf("idle sleep defaults to 15 minutes, got %s", cfg.Proxy.IdleSleep.Duration())
 	}
-	if len(cfg.DNS.Servers) != len(DefaultDNSServers) || !cfg.DNS.FallbackToSystem {
-		t.Fatalf("a config without a dns section must use the system resolver with fallback: %+v", cfg.DNS)
+	if len(cfg.DNS.Servers) != len(DefaultDNSServers) || cfg.DNS.FallbackToSystem {
+		t.Fatalf("a config without a dns section must use the default encrypted servers without system fallback: %+v", cfg.DNS)
 	}
 }
 
@@ -685,7 +685,7 @@ func TestResetConnection(t *testing.T) {
 		got.Network.UpstreamProxy != "127.0.0.1:2080" || got.Network.UpstreamProxyEnabled {
 		t.Fatalf("the typed addresses: %+v", got.Network)
 	}
-	if !slices.Equal(got.DNS.Servers, def.DNS.Servers) || !got.DNS.FallbackToSystem || got.Tun.MTU != 0 {
+	if !slices.Equal(got.DNS.Servers, def.DNS.Servers) || got.DNS.FallbackToSystem || got.Tun.MTU != 0 {
 		t.Fatalf("dns or tun: %+v %+v", got.DNS, got.Tun)
 	}
 	if got.Proxy.Country != "de" || got.Proxy.Listen != "0.0.0.0:1080" ||
@@ -698,6 +698,46 @@ func TestResetConnection(t *testing.T) {
 	}
 	if err := got.Validate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The Guardian endpoint carries the account's bearer token, so it is
+// held to the same https rule as an API relay.
+func TestGuardianEndpointMustBeHTTPS(t *testing.T) {
+	cfg := Default()
+	cfg.Network.GuardianEndpoint = "http://vpn.example"
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "guardian_endpoint") {
+		t.Fatalf("an http guardian endpoint must be refused, got %v", err)
+	}
+	cfg.Network.GuardianEndpoint = "https://guardian.example"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("an https guardian endpoint must pass: %v", err)
+	}
+	cfg.Network.GuardianEndpoint = ""
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("an empty guardian endpoint (the default) must pass: %v", err)
+	}
+}
+
+// A listen address whose port is not a number in range is refused at
+// validation time, not discovered at bind time.
+func TestValidateListenRejectsBadPorts(t *testing.T) {
+	for _, listen := range []string{"127.0.0.1:notaport", "127.0.0.1:70000", "127.0.0.1:"} {
+		cfg := Default()
+		cfg.Proxy.Listen = listen
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("listen %q must be refused", listen)
+		}
+	}
+	cfg := Default()
+	cfg.Proxy.Listen = "127.0.0.1:10810"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("a numeric in-range port must pass: %v", err)
+	}
+	// Port 0 (ephemeral listen) stays allowed.
+	cfg.Proxy.Listen = "127.0.0.1:0"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("an ephemeral listen port must pass: %v", err)
 	}
 }
 

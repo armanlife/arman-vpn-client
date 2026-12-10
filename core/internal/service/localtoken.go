@@ -44,6 +44,31 @@ func (d *Daemon) hasLocalToken(r *http.Request) bool {
 	return got != "" && d.localToken != "" && subtle.ConstantTimeCompare([]byte(got), []byte(d.localToken)) == 1
 }
 
+// sessionKeyBytes returns the current dashboard session signing key.
+func (d *Daemon) sessionKeyBytes() []byte {
+	d.sessionKeyMu.Lock()
+	defer d.sessionKeyMu.Unlock()
+	return d.sessionKey
+}
+
+// rotateSessionKey replaces the dashboard session signing key with a
+// fresh random one and persists it. Every cookie signed with the old
+// key - in this and every later run - stops validating, which is what
+// makes logout a durable revocation instead of a memory-only denylist.
+func (d *Daemon) rotateSessionKey() error {
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return err
+	}
+	if err := securefile.WritePrivate(d.paths.SessionKey, key); err != nil {
+		return err
+	}
+	d.sessionKeyMu.Lock()
+	d.sessionKey = key
+	d.sessionKeyMu.Unlock()
+	return nil
+}
+
 // loadSessionKey reads the key that signs dashboard sessions, creating a
 // random one the first time; replacing the file signs everyone out.
 func loadSessionKey(path string) ([]byte, error) {

@@ -11,6 +11,7 @@ import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import 'format.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 /// Adds an account, or signs one in again: the core runs the sign-in and
@@ -258,9 +259,25 @@ class _SignInDialogState extends State<_SignInDialog> {
       content: SizedBox(
         width: 400,
         child: AnimatedSize(
-          duration: const Duration(milliseconds: 200),
+          // Constant duration, as in servers_page: a MediaQuery-driven
+          // duration flip restarts the animation during layout.
+          duration: const Duration(milliseconds: 180),
+          curve: ArmanMotion.easeInOut,
           alignment: Alignment.topCenter,
-          child: s == null ? _credentials() : _progress(s),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 160),
+            switchInCurve: ArmanMotion.easeOut,
+            switchOutCurve: ArmanMotion.easeOut,
+            child: s == null
+                ? KeyedSubtree(
+                    key: const ValueKey('credentials'),
+                    child: _credentials(),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey('progress'),
+                    child: _progress(s),
+                  ),
+          ),
         ),
       ),
       actions: [

@@ -16,6 +16,7 @@ import 'focus_ring.dart';
 import 'format.dart';
 import 'logs_page.dart';
 import 'mobile_shell.dart';
+import 'motion.dart';
 import 'overview_page.dart';
 import 'port_dialog.dart';
 import 'servers_page.dart';
@@ -250,7 +251,7 @@ class _ShellState extends State<Shell> {
       ];
       final content = Column(
         children: [
-          if (core.unavailable != null && status != null) const _LostBanner(),
+          _LostBanner(visible: core.unavailable != null && status != null),
           Expanded(
             child: status == null
                 ? _NoCore(core: core)
@@ -311,9 +312,10 @@ class _ShellState extends State<Shell> {
         return MobileShell(
           core: core,
           settings: widget.settings,
-          banner: core.unavailable != null && status != null
-              ? const _LostBanner()
-              : null,
+          banner: _LostBanner(
+            visible: core.unavailable != null && status != null,
+          ),
+          bannerVisible: core.unavailable != null && status != null,
           noCore: status == null ? _NoCore(core: core) : null,
         );
       }
@@ -654,20 +656,33 @@ class _SpeedLine extends CustomPainter {
 }
 
 class _LostBanner extends StatelessWidget {
-  const _LostBanner();
+  const _LostBanner({required this.visible});
+
+  final bool visible;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    color: StatusColors.bad.withValues(alpha: 0.14),
-    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
-    child: Row(
-      children: [
-        const Icon(Icons.link_off_rounded, size: 18, color: StatusColors.bad),
-        const SizedBox(width: 10),
-        Expanded(child: Text(AppLocalizations.of(context).coreLost)),
-      ],
-    ),
+  Widget build(BuildContext context) => AnimatedSize(
+    duration: const Duration(milliseconds: 200),
+    curve: ArmanMotion.easeOut,
+    alignment: Alignment.topCenter,
+    child: visible
+        ? Container(
+            width: double.infinity,
+            color: StatusColors.bad.withValues(alpha: 0.14),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.link_off_rounded,
+                  size: 18,
+                  color: StatusColors.bad,
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(AppLocalizations.of(context).coreLost)),
+              ],
+            ),
+          )
+        : const SizedBox(width: double.infinity),
   );
 }
 
