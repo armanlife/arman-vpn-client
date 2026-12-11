@@ -14,13 +14,13 @@ import (
 	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
 )
 
-// Default list sources, both from Chocolate4U/Iran-v2ray-rules; together
+// Default list sources, both from FDeghy/Iran-v2ray-rules; together
 // they cover every region (RegionRules). The domain list has tags such as
 // ir, category-ir, cn, geolocation-cn, category-ru, tld-ru, and private;
 // the network list has ir, cn, ru, af, tr, id, br, and private.
 const (
-	DefaultGeoSiteURL = "https://raw.githubusercontent.com/Chocolate4U/Iran-v2ray-rules/release/geosite.dat"
-	DefaultGeoIPURL   = "https://raw.githubusercontent.com/Chocolate4U/Iran-v2ray-rules/release/geoip.dat"
+	DefaultGeoSiteURL = "https://raw.githubusercontent.com/FDeghy/Iran-v2ray-rules/release/geosite.dat"
+	DefaultGeoIPURL   = "https://raw.githubusercontent.com/FDeghy/Iran-v2ray-rules/release/geoip.dat"
 )
 
 // Source is a set of the two lists (the ones v2rayNG offers).
@@ -38,12 +38,12 @@ type Source struct {
 
 // Sources are the list sets the program offers; both cover every country.
 // Checked on 2026-10-15: both network lists have all countries (260 and
-// 278 tags); only Chocolate4U's domain list has ir (Loyalsoldier's has
+// 278 tags); only FDeghy's domain list has ir (Loyalsoldier's has
 // category-ir), and both have cn, geolocation-cn, category-ru, and tld-ru.
 // runetfreedom/russia-v2ray-rules-dat is not offered: 88% of its 74 MB
 // domain list are two Russian blocklists that no preset uses.
 var Sources = []Source{
-	{ID: "chocolate4u", Name: "Chocolate4U", GeoSiteURL: DefaultGeoSiteURL, GeoIPURL: DefaultGeoIPURL},
+	{ID: "FDeghy", Name: "FDeghy", GeoSiteURL: DefaultGeoSiteURL, GeoIPURL: DefaultGeoIPURL},
 	// Its domain list has category-ir, not geosite:ir (checked again on
 	// 2026-12-08).
 	{ID: "loyalsoldier", Name: "Loyalsoldier",
@@ -53,9 +53,9 @@ var Sources = []Source{
 }
 
 // RegionSource is the usual list set of region: Loyalsoldier's for China,
-// Chocolate4U's otherwise (Iran's rules need its geosite:ir).
+// FDeghy's otherwise (Iran's rules need its geosite:ir).
 func RegionSource(region string) Source {
-	id := "chocolate4u"
+	id := "fdeghy"
 	if region == RegionChina {
 		id = "loyalsoldier"
 	}

@@ -311,14 +311,14 @@ func TestTunProgramsAreFileNames(t *testing.T) {
 }
 
 // Routing defaults to the Iran region with its preset rules in the Direct
-// list and the Chocolate4U lists; an explicit empty region means none.
+// list and the FDeghy lists; an explicit empty region means none.
 func TestRoutingRegionDefaultsAndValues(t *testing.T) {
 	cfg := Default()
 	if cfg.Routing.Enabled || cfg.Routing.Region != "ir" || strings.Join(cfg.Routing.Direct, " ") != "geosite:ir ext:iran.dat:ir geoip:ir geoip:private" {
 		t.Fatalf("routing defaults: %+v", cfg.Routing)
 	}
 	for _, u := range []string{cfg.Routing.GeoSiteURL, cfg.Routing.GeoIPURL} {
-		if !strings.Contains(u, "Chocolate4U/Iran-v2ray-rules") {
+		if !strings.Contains(u, "FDeghy/Iran-v2ray-rules") {
 			t.Errorf("default list %s", u)
 		}
 	}

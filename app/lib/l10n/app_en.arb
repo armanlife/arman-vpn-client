@@ -591,7 +591,7 @@
   "@routingMissingTags": {"description": "Routing settings, under the lists: rules left out because the downloaded lists lack their tags.", "placeholders": {"rules": {"type": "String", "example": "geosite:ir"}}},
   "listSourceNoIranTitle": "These lists are incomplete for Iran",
   "listSourceNoIran": "{source} has no list of Iran's sites, so they go through the VPN. For Iran, {better} is better.",
-  "@listSourceNoIran": {"description": "Confirmation when a list source without geosite:ir is chosen while the routing country is Iran.", "placeholders": {"source": {"type": "String", "example": "Loyalsoldier"}, "better": {"type": "String", "example": "Chocolate4U"}}},
+  "@listSourceNoIran": {"description": "Confirmation when a list source without geosite:ir is chosen while the routing country is Iran.", "placeholders": {"source": {"type": "String", "example": "Loyalsoldier"}, "better": {"type": "String", "example": "FDeghy"}}},
   "listSourceNoIranConfirm": "Use anyway",
   "listSource": "List source",
   "listSourceCustom": "Set by hand",
