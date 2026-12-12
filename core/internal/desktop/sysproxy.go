@@ -21,9 +21,19 @@ import (
 //     proxy off once, when the user switches to the mode, so a proxy set
 //     later by hand stays. Starting in clear only undoes a setting of this
 //     program's: another program's proxy (such as v2rayN's) stays.
+// System proxy operations; tests replace them.
+var (
+	sysProxySupported = func() bool { return systemProxySupported() }
+	sysProxySet       = func(server string) error { return setSystemProxy(server) }
+	sysProxyRestore   = func(server string) error { return restoreSystemProxy(server) }
+	sysProxyClear     = func() error { return clearSystemProxy() }
+	sysProxyTaken     = func(server string) (bool, string) { return systemProxyTaken(server) }
+)
+
 type systemProxySync struct {
 	mu      sync.Mutex
 	applied string // the proxy address this program set, "" for none
+	cleaned string // the proxy address checked for an earlier copy's setting
 	mode    string // the last mode seen
 
 	// report, when set, tells the service about another program's setting
@@ -43,34 +53,45 @@ const takenCheck = 5 * time.Second
 // update carries out the mode for st (nil when the service is not
 // reachable).
 func (s *systemProxySync) update(st *service.TrayStatus) {
-	if !systemProxySupported() {
+	if !sysProxySupported() {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ours, want := wantedSystemProxy(st)
+	prevApplied := s.applied
 
 	// Remove this program's setting that is no longer wanted: what this
 	// copy set, and what an earlier copy may have left behind for this
-	// address (only when it is not wanted now, or the current setting
-	// would be undone on every refresh).
+	// address (checked once per address until the setting or service
+	// changes, so clear/tun refreshes do not poll the OS).
 	if s.applied != "" && s.applied != want {
-		if err := restoreSystemProxy(s.applied); err != nil {
+		if err := sysProxyRestore(s.applied); err != nil {
 			logx.Warn("restoring the system proxy setting failed err=%s", logx.Err(err))
-		} else if want == "" {
-			logx.Info("system proxy setting restored")
+			if s.cleaned == s.applied {
+				s.cleaned = ""
+			}
+		} else {
+			s.cleaned = s.applied
+			if want == "" {
+				logx.Info("system proxy setting restored")
+			}
 		}
 	}
-	if ours != "" && ours != want {
-		if err := restoreSystemProxy(ours); err != nil {
+	if st == nil {
+		s.cleaned = ""
+	} else if ours != "" && ours != want && ours != prevApplied && ours != s.cleaned {
+		if err := sysProxyRestore(ours); err != nil {
 			logx.Warn("restoring the system proxy setting failed err=%s", logx.Err(err))
+		} else {
+			s.cleaned = ours
 		}
 	}
 	if st != nil && st.SystemProxy != s.mode {
 		// The first status only records the mode: clearing is the user's
 		// action, not something every start of the program does.
 		if s.mode != "" && st.SystemProxy == config.SystemProxyClear {
-			if err := clearSystemProxy(); err != nil {
+			if err := sysProxyClear(); err != nil {
 				logx.Warn("clearing the system proxy setting failed err=%s", logx.Err(err))
 			} else {
 				logx.Info("system proxy cleared")
@@ -79,7 +100,10 @@ func (s *systemProxySync) update(st *service.TrayStatus) {
 		s.mode = st.SystemProxy
 	}
 	if want != "" && want != s.applied {
-		if err := setSystemProxy(want); err != nil {
+		if s.cleaned == want {
+			s.cleaned = ""
+		}
+		if err := sysProxySet(want); err != nil {
 			logx.Warn("setting the system proxy failed err=%s", logx.Err(err))
 			want = ""
 		} else {
@@ -110,9 +134,9 @@ func (s *systemProxySync) watch(st *service.TrayStatus) {
 		return
 	}
 	s.checked = time.Now()
-	taken, by := systemProxyTaken(s.applied)
+	taken, by := sysProxyTaken(s.applied)
 	if taken && retake {
-		if err := setSystemProxy(s.applied); err != nil {
+		if err := sysProxySet(s.applied); err != nil {
 			logx.Warn("setting the system proxy again failed err=%s", logx.Err(err))
 		} else {
 			logx.Info("system proxy set again at the user's request address=%s", s.applied)
@@ -163,19 +187,21 @@ func wantedSystemProxy(st *service.TrayStatus) (ours, want string) {
 // keeps it recorded as applied. It records the mode, so that applying it
 // again later does not count as a switch to clear.
 func (s *systemProxySync) handOver(st *service.TrayStatus) {
-	if !systemProxySupported() {
+	if !sysProxySupported() {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// A setting for another address (the port changed) is not the other
 	// copy's; it goes.
-	if _, want := wantedSystemProxy(st); s.applied != "" && s.applied != want {
-		if err := restoreSystemProxy(s.applied); err != nil {
+	ours, want := wantedSystemProxy(st)
+	if s.applied != "" && s.applied != want {
+		if err := sysProxyRestore(s.applied); err != nil {
 			logx.Warn("restoring the system proxy setting failed err=%s", logx.Err(err))
 		}
 	}
 	s.applied = ""
+	s.cleaned = ours
 	s.mode = st.SystemProxy
 	s.setTaken(nil)
 }
@@ -194,8 +220,13 @@ func (s *systemProxySync) clear() {
 	if s.applied == "" {
 		return
 	}
-	if err := restoreSystemProxy(s.applied); err != nil {
+	if err := sysProxyRestore(s.applied); err != nil {
 		logx.Warn("restoring the system proxy setting failed err=%s", logx.Err(err))
+		if s.cleaned == s.applied {
+			s.cleaned = ""
+		}
+	} else {
+		s.cleaned = s.applied
 	}
 	s.applied = ""
 	s.setTaken(nil)
