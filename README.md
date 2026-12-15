@@ -189,7 +189,7 @@ Arman VPN is built on the work of these open-source projects:
 - [gVisor](https://gvisor.dev)
 - [Aether](https://github.com/CluvexStudio/Aether)
 - [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel)
-- [Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules)
+- [Iran-v2ray-rules](https://github.com/FDeghy/Iran-v2ray-rules)
 - [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat)
 - [iran-hosted-domains](https://github.com/bootmortis/iran-hosted-domains)
 
