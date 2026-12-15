@@ -191,3 +191,57 @@ func (m macDNS) saveBackup(backup macDNSBackup) error {
 	}
 	return replaceFile(m.backup, data, 0o644)
 }
+
+// macDNSWatch skips re-running networksetup on periodic checks while the
+// SystemConfiguration files that networksetup reads have not changed since
+// the last clean apply.
+type macDNSWatch struct {
+	dns   macDNS
+	files []string
+	last  []os.FileInfo
+}
+
+func (w *macDNSWatch) apply() error {
+	if err := w.dns.apply(); err != nil {
+		w.last = nil
+		return err
+	}
+	w.last = statAll(w.files)
+	return nil
+}
+
+func (w *macDNSWatch) recheck() error {
+	if len(w.last) > 0 {
+		if cur := statAll(w.files); sameFiles(w.last, cur) {
+			return nil
+		}
+	}
+	return w.apply()
+}
+
+func statAll(paths []string) []os.FileInfo {
+	if len(paths) == 0 {
+		return nil
+	}
+	infos := make([]os.FileInfo, len(paths))
+	for i, p := range paths {
+		info, err := os.Stat(p)
+		if err != nil {
+			return nil
+		}
+		infos[i] = info
+	}
+	return infos
+}
+
+func sameFiles(a, b []os.FileInfo) bool {
+	if len(a) == 0 || len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if !os.SameFile(a[i], b[i]) || !a[i].ModTime().Equal(b[i].ModTime()) || a[i].Size() != b[i].Size() {
+			return false
+		}
+	}
+	return true
+}

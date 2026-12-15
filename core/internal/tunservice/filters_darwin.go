@@ -34,6 +34,14 @@ var ipv6Halves = []string{"::/1", "8000::/1"}
 // setting changed, gets the TUN's DNS server again.
 const dnsRecheck = 10 * time.Second
 
+// systemConfigFiles hold macOS network service definitions and DNS settings.
+// While unchanged on disk, re-running networksetup on every tick would find
+// the same state.
+var systemConfigFiles = []string{
+	"/Library/Preferences/SystemConfiguration/preferences.plist",
+	"/Library/Preferences/SystemConfiguration/NetworkInterfaces.plist",
+}
+
 func systemDNS() macDNS {
 	return macDNS{
 		run: func(args ...string) (string, error) {
@@ -62,7 +70,7 @@ func startFilters(_ uint32, _ []string, blockIPv6 bool) (io.Closer, error) {
 			}
 		}
 	}
-	dns := systemDNS()
+	dns := macDNSWatch{dns: systemDNS(), files: systemConfigFiles}
 	if err := dns.apply(); err != nil {
 		return nil, errors.Join(fmt.Errorf("setting the TUN's DNS server: %w", err), restoreFilters())
 	}
@@ -73,7 +81,7 @@ func startFilters(_ uint32, _ []string, blockIPv6 bool) (io.Closer, error) {
 }
 
 type filters struct {
-	dns  macDNS
+	dns  macDNSWatch
 	stop chan struct{}
 	done chan struct{}
 	once sync.Once
@@ -89,7 +97,7 @@ func (f *filters) watch() {
 		case <-f.stop:
 			return
 		case <-t.C:
-			if err := f.dns.apply(); err != nil {
+			if err := f.dns.recheck(); err != nil {
 				logx.Warn("setting the TUN's DNS server again failed err=%s", logx.Err(err))
 			}
 		}
