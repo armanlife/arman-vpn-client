@@ -139,6 +139,46 @@ func TestRoutedOpenerFollowsRules(t *testing.T) {
 // Mozilla refuses port 22: git over SSH to GitHub goes through to GitHub's
 // SSH server on port 443; other SSH targets, and a direct route, keep
 // their address.
+// The authority a client asks for is written into the H1 upstream's
+// CONNECT request line by concatenation, so anything outside an IP
+// literal or LDH hostname with a numeric port must be refused before
+// it gets there.
+func TestValidAuthority(t *testing.T) {
+	for _, authority := range []string{
+		"example.com:443",
+		"a-b.example.co.uk:80",
+		"127.0.0.1:10810",
+		"[::1]:443",
+		"localhost:10810",
+		"example.com.:443",
+		"127.0.0.3:65535",
+	} {
+		if !validAuthority(authority) {
+			t.Errorf("validAuthority(%q) = false, want true", authority)
+		}
+	}
+	for _, authority := range []string{
+		"",
+		"example.com",
+		":443",
+		"example.com:0",
+		"example.com:70000",
+		"example.com:notaport",
+		"exa mple.com:443",
+		"example.com\r\nInjected: x:443",
+		"user@example.com:443",
+		"under_score.example:443",
+		"-bad.com:443",
+		"bad-.com:443",
+		"a..b:443",
+		"example.com:443:extra",
+	} {
+		if validAuthority(authority) {
+			t.Errorf("validAuthority(%q) = true, want false", authority)
+		}
+	}
+}
+
 func TestGitHubSSHGoesThroughPort443(t *testing.T) {
 	t.Parallel()
 

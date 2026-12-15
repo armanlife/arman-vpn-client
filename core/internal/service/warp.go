@@ -64,11 +64,17 @@ const (
 var (
 	// warpIdleGrace is how long WARP's tunnel is kept after the proxy is
 	// turned off, so turning it on again within it (a site that opens only
-	// directly, for a moment) needs no new tunnel (idleWarp).
-	warpIdleGrace = 5 * time.Minute
+	// directly, for a moment) needs no new tunnel (idleWarp). Nanoseconds,
+	// atomic: the idle watcher reads it while tests restore it.
+	warpIdleGrace atomic.Int64
 	// warpIdleCheck is how often a kept tunnel is looked at.
-	warpIdleCheck = 2 * time.Second
+	warpIdleCheck atomic.Int64
 )
+
+func init() {
+	warpIdleGrace.Store(int64(5 * time.Minute))
+	warpIdleCheck.Store(int64(2 * time.Second))
+}
 
 // warpWanted reports whether WARP may carry the connections now.
 func warpWanted(n config.Network) bool {
@@ -284,8 +290,8 @@ func (d *Daemon) idleWarp() {
 		return
 	}
 	go func() {
-		deadline := time.Now().Add(warpIdleGrace)
-		tick := time.NewTicker(warpIdleCheck)
+		deadline := time.Now().Add(time.Duration(warpIdleGrace.Load()))
+		tick := time.NewTicker(time.Duration(warpIdleCheck.Load()))
 		defer tick.Stop()
 		for {
 			select {
@@ -300,7 +306,7 @@ func (d *Daemon) idleWarp() {
 			case !warp.Default.Ready():
 				why = "its tunnel ended while the proxy is off"
 			case time.Now().After(deadline):
-				why = fmt.Sprintf("the proxy has been off for %s", warpIdleGrace)
+				why = fmt.Sprintf("the proxy has been off for %s", time.Duration(warpIdleGrace.Load()))
 			default:
 				continue
 			}

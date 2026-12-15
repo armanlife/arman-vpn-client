@@ -96,6 +96,36 @@ void main() {
     expect(AppSettings.regionForCountries([null, '', '']), '');
   });
 
+  test('a torn file keeps an explicit autostart-off', () async {
+    File('${dir.path}/app-settings.json').writeAsStringSync(
+      '{\n  "language": "fa",\n  "autostart": false,\n  "welcome_done": tru',
+    );
+    final s = await AppSettings.load(dir.path);
+    expect(
+      s.autostart,
+      isFalse,
+      reason: 'corruption must not re-enable autostart',
+    );
+    expect(s.language, '');
+  });
+
+  test('a failed save does not swallow later saves', () async {
+    final s = AppSettings(file: File('${dir.path}/app-settings.json'));
+    // A value the encoder rejects fails this save...
+    s.update(updateDetails: {'bad': Object()});
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    // ...but the next update still saves.
+    s.update(language: 'fa');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final again = await AppSettings.load(dir.path);
+    expect(again.locale, const Locale('fa'));
+    expect(
+      File('${dir.path}/app-settings.json.tmp').existsSync(),
+      isFalse,
+      reason: 'the temp file is renamed away, not left behind',
+    );
+  });
+
   test('ignores unknown values', () async {
     File('${dir.path}/app-settings.json')
         .writeAsStringSync('{"language": "xx", "theme": "neon", "close": 7}');

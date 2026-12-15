@@ -129,8 +129,10 @@ type Daemon struct {
 	// warpProvision registers WARP's identity ahead of time
 	// (warp_provision.go).
 	warpProvision warpProvision
-	// sessionKey signs the dashboard's session cookies.
-	sessionKey []byte
+	// sessionKey signs the dashboard's session cookies; sessionKeyMu
+	// guards its replacement (logout rotation).
+	sessionKey   []byte
+	sessionKeyMu sync.Mutex
 	// autoTesting is set while an automatic connection test runs.
 	autoTesting atomic.Bool
 	// tokenOnly makes the API answer only the local token or a signed-in
@@ -710,11 +712,28 @@ func (d *Daemon) networkChange(up bool) {
 }
 
 // networkWatchInterval is how often a computer's networks are read for a
-// change (networkNow); reading them sends nothing. Tests replace both.
+// change (networkNow); reading them sends nothing. Tests replace both,
+// through the atomic setters: the watcher goroutine reads them while a
+// test may still be restoring them.
 var (
-	networkWatchInterval = 2 * time.Second
-	networkNow           = netstate.Current
+	networkWatchInterval atomic.Int64 // nanoseconds
+	networkNowValue      atomic.Pointer[networkNowBox]
 )
+
+type networkNowFunc func() (string, bool)
+
+type networkNowBox struct{ fn networkNowFunc }
+
+func init() {
+	networkWatchInterval.Store(int64(2 * time.Second))
+	networkNowValue.Store(&networkNowBox{netstate.Current})
+}
+
+func currentNetworkNow() (string, bool) { return networkNowValue.Load().fn() }
+
+func currentNetworkNowFunc() networkNowFunc { return networkNowValue.Load().fn }
+
+func setNetworkNow(fn networkNowFunc) { networkNowValue.Store(&networkNowBox{fn}) }
 
 // watchNetwork notices on a computer what the phone app reports: another
 // network (Wi-Fi to Ethernet, another Wi-Fi, an address renewed), none, or
@@ -725,11 +744,11 @@ func (d *Daemon) watchNetwork() {
 	if runtime.GOOS == "android" {
 		return
 	}
-	last, ok := networkNow()
+	last, ok := currentNetworkNow()
 	if !ok {
 		return
 	}
-	ticker := time.NewTicker(networkWatchInterval)
+	ticker := time.NewTicker(time.Duration(networkWatchInterval.Load()))
 	defer ticker.Stop()
 	for {
 		select {
@@ -737,7 +756,7 @@ func (d *Daemon) watchNetwork() {
 			return
 		case <-ticker.C:
 		}
-		now, ok := networkNow()
+		now, ok := currentNetworkNow()
 		if !ok || now == last {
 			continue
 		}
@@ -1145,11 +1164,23 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	default:
 		return settingsChange{}, errors.New("set a password for the dashboard username")
 	}
+	// Settings reads mask the proxy passwords (never served), so a blank
+	// password under the unchanged username means "keep the stored one".
+	// A blank password under a new username falls through to Validate's
+	// pairing check, which asks for the new password to be set.
+	if next.Proxy.Password == "" && next.Proxy.Username != "" &&
+		next.Proxy.Username == prev.Proxy.Username {
+		next.Proxy.Password = prev.Proxy.Password
+	}
 	if !d.privateDashboard && dashboardExposedWithoutLogin(next) {
 		return settingsChange{}, errors.New("set a dashboard username and password before opening the dashboard to other devices")
 	}
 	next.Tun.Programs = config.CleanTunPrograms(next.Tun.Programs)
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
+	if next.Network.UpstreamProxyPassword == "" && next.Network.UpstreamProxyUsername != "" &&
+		next.Network.UpstreamProxyUsername == prev.Network.UpstreamProxyUsername {
+		next.Network.UpstreamProxyPassword = prev.Network.UpstreamProxyPassword
+	}
 	// Another region: its preset rules replace the old region's in the
 	// Direct list; the user's own rules stay.
 	if next.Routing.Region != prev.Routing.Region {
@@ -1193,6 +1224,9 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	change := settingsChange{
 		restartEngine:    next.Proxy != prev.Proxy || next.Network != prev.Network,
 		restartDashboard: !d.privateDashboard && next.Dashboard.Listen != prev.Dashboard.Listen,
+	}
+	if next.Proxy.Username == "" && !hostIsLoopbackListen(next.Proxy.Listen) {
+		logx.Warn("settings: the proxy listens on %s with no login: anyone who can reach it can use it", next.Proxy.Listen)
 	}
 	logx.Info("settings saved restart_proxy=%v restart_dashboard=%v", change.restartEngine, change.restartDashboard)
 	if summary := settingsSummary(next); summary != settingsSummary(prev) {

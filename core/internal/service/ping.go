@@ -203,7 +203,7 @@ func (d *Daemon) measureLocations(ctx context.Context, token string, codes []str
 	now := time.Now()
 	// The skips belong to one way out: another network, or WARP starting
 	// or stopping to carry the connections, tests every location again.
-	way, _ := networkNow()
+	way, _ := currentNetworkNow()
 	if viaWarp {
 		way += " via WARP"
 	}

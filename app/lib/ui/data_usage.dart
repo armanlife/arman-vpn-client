@@ -7,6 +7,7 @@ import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import 'format.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 /// The span the total covers.
@@ -515,58 +516,61 @@ class _DayRowState extends State<_DayRow> {
         ],
       ),
     );
-    return InkWell(
-      onTap: () => setState(() => _open = !_open),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 12),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(_dayName(l, widget.day.date), style: strong),
-                ),
-                figure(all.down, theme.textTheme.bodyMedium),
-                figure(all.up, theme.textTheme.bodyMedium),
-                SizedBox(
-                  width: columns.total,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: _TotalPill(bytes: all.total),
+    return PressScale(
+      child: InkWell(
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 12),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(_dayName(l, widget.day.date), style: strong),
                   ),
-                ),
-                SizedBox(
-                  width: _arrowWidth,
-                  child: AnimatedRotation(
-                    turns: _open ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      Icons.expand_more_rounded,
-                      size: 20,
-                      color: muted,
+                  figure(all.down, theme.textTheme.bodyMedium),
+                  figure(all.up, theme.textTheme.bodyMedium),
+                  SizedBox(
+                    width: columns.total,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: _TotalPill(bytes: all.total),
                     ),
                   ),
-                ),
-              ],
-            ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              alignment: Alignment.topCenter,
-              child: _open
-                  ? Column(
-                      children: [
-                        part(Icons.vpn_lock_outlined, l.usageVpn, counts.vpn),
-                        part(
-                          Icons.alt_route_rounded,
-                          l.usageDirect,
-                          counts.direct,
-                        ),
-                      ],
-                    )
-                  : const SizedBox(width: double.infinity),
-            ),
-          ],
+                  SizedBox(
+                    width: _arrowWidth,
+                    child: AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 180),
+                      curve: ArmanMotion.easeInOut,
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        size: 20,
+                        color: muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: ArmanMotion.easeInOut,
+                alignment: Alignment.topCenter,
+                child: _open
+                    ? Column(
+                        children: [
+                          part(Icons.vpn_lock_outlined, l.usageVpn, counts.vpn),
+                          part(
+                            Icons.alt_route_rounded,
+                            l.usageDirect,
+                            counts.direct,
+                          ),
+                        ],
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ),
         ),
       ),
     );

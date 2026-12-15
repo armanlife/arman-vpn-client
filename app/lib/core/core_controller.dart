@@ -123,8 +123,12 @@ class CoreController extends ChangeNotifier {
       RemoteFlags.use(api);
       final next = await api.status();
       final readAccounts = accountsToo || accounts == null || _tick % 3 == 0;
+      // Both reads before either assignment: a failed accounts read must
+      // not leave the new status showing beside the old accounts.
+      final nextAccounts = readAccounts ? await api.accounts() : accounts;
       _tick++;
       status = next;
+      accounts = nextAccounts;
       // The phone's VPN while on; the computer's proxy, which always runs,
       // in either mode.
       if (turnOn != null || next.systemProxySupported) {
@@ -137,7 +141,6 @@ class CoreController extends ChangeNotifier {
           next.lastTest!.at!.isAfter(_test!.at!)) {
         _test = null;
       }
-      if (readAccounts) accounts = await api.accounts();
       unavailable = null;
       _failures = 0;
     } on CoreUnavailable catch (e) {
@@ -151,9 +154,15 @@ class CoreController extends ChangeNotifier {
       }
     } on CoreApiException catch (e) {
       // 401/403: the token changed (another core took the address); find
-      // the core again. Other errors are passing.
+      // the core again. Other errors get the same one-retry grace as a
+      // dropped connection: a core that keeps answering errors is wedged,
+      // and its last status must not keep passing as current.
       if (e.statusCode == 401 || e.statusCode == 403) {
         _lost(CoreUnavailable(CoreProblem.refused, e.message));
+      } else if (unavailable == null && status != null && _failures == 0) {
+        _failures++;
+      } else {
+        _lost(CoreUnavailable(CoreProblem.notAnswering, e.message));
       }
     } finally {
       _polling = false;
@@ -221,7 +230,10 @@ class CoreController extends ChangeNotifier {
     required bool installing,
   }) async {
     if (tunService == null) {
-      return const TunServiceFailed('the TUN mode is not available here');
+      return const TunServiceFailed(
+        'the TUN mode is not available here',
+        code: 'unavailable-here',
+      );
     }
     if (installing) {
       installingTun = true;

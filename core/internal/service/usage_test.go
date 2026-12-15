@@ -1,6 +1,7 @@
 package service
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -42,17 +43,43 @@ func TestUsageCountsEachDay(t *testing.T) {
 	}
 }
 
-// Every day is kept, however old.
-func TestUsageKeepsEveryDay(t *testing.T) {
+// The newest maxUsageDays days are kept; older days drop off so the
+// file stays bounded over years of uptime.
+func TestUsageKeepsNewestDays(t *testing.T) {
 	u := newUsageRecorder(filepath.Join(t.TempDir(), "usage.json"))
 	routed := &proxy.RoutedOpener{}
 	start := time.Date(2025, 1, 1, 12, 0, 0, 0, time.Local)
-	for i := range 400 {
+	for i := range 450 {
 		u.note(routed, proxy.Traffic{Down: int64(i + 1)}, start.AddDate(0, 0, i))
 	}
 	got := u.snapshot()
-	if len(got.Days) != 400 || got.Days[399].Date != "2025-01-01" {
-		t.Fatalf("kept %d days, the oldest %s", len(got.Days), got.Days[len(got.Days)-1].Date)
+	if len(got.Days) != maxUsageDays {
+		t.Fatalf("kept %d days, want %d", len(got.Days), maxUsageDays)
+	}
+	// 450 days noted from 2025-01-01: the oldest kept is day 51.
+	if want := start.AddDate(0, 0, 50).Format(time.DateOnly); got.Days[len(got.Days)-1].Date != want {
+		t.Fatalf("the oldest kept day = %s, want %s", got.Days[len(got.Days)-1].Date, want)
+	}
+	if want := start.AddDate(0, 0, 449).Format(time.DateOnly); got.Days[0].Date != want {
+		t.Fatalf("the newest day = %s, want %s", got.Days[0].Date, want)
+	}
+}
+
+// A routine save is spaced by usageSaveEvery; a forced save writes now.
+func TestUsageSaveSpacing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "usage.json")
+	u := newUsageRecorder(path)
+	u.note(&proxy.RoutedOpener{}, proxy.Traffic{Down: 10}, time.Now())
+	u.save(false)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("a routine save inside the spacing must not write yet, stat err=%v", err)
+	}
+	u.mu.Lock()
+	u.savedAt = time.Now().Add(-usageSaveEvery - time.Minute)
+	u.mu.Unlock()
+	u.save(false)
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("a routine save after the spacing must write: %v", err)
 	}
 }
 

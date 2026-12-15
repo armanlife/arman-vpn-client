@@ -479,6 +479,8 @@
   "tunInstallWaiting": "Várakozás az engedélyre a TUN-szolgáltatás telepítéséhez…",
   "tunInstallCancelled": "A TUN módhoz egyszer rendszergazdai engedély kell. Az engedély nem érkezett meg, ezért a mód nem változott.",
   "tunInstallFailed": "A TUN-szolgáltatás telepítése nem sikerült: {error}",
+  "tunServiceMissingExecutable": "Hiányzik a TUN szolgáltatás programja: {path}",
+  "tunUnavailableHere": "A TUN mód itt nem érhető el.",
   "tunStarting": "A TUN mód indul…",
   "tunFailed": "A TUN mód nem indult el. Újrapróbálkozás…",
   "tunLost": "A TUN mód váratlanul leállt. Újrapróbálkozás…",

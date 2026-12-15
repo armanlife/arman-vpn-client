@@ -7,6 +7,7 @@ import '../core/announcements.dart';
 import '../core/updates.dart';
 import '../l10n/app_localizations.dart';
 import '../platform.dart';
+import 'motion.dart';
 import 'widgets.dart';
 
 /// Centers the message over the window without changing the page layout.
@@ -25,15 +26,18 @@ class AnnouncementOverlay extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       child,
-      if (visible)
-        Positioned.fill(
-          child: IgnorePointer(
+      Positioned.fill(
+        child: IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: visible ? 1 : 0,
+            duration: const Duration(milliseconds: 180),
+            curve: ArmanMotion.easeOut,
             child: ColoredBox(
-              color: Theme.of(context).colorScheme.scrim
-                  .withValues(alpha: 0.16),
+              color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.16),
             ),
           ),
         ),
+      ),
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
@@ -134,7 +138,11 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
             listenable: store,
             builder: (context, _) {
               final item = store.visible.firstOrNull;
-              if (item == null) return const SizedBox.shrink();
+              if (item == null) {
+                return const _AnnouncementSwitcher(
+                  child: SizedBox.shrink(key: ValueKey('announcement-none')),
+                );
+              }
               if (!Updates.windowHidden() &&
                   _lifecycle != AppLifecycleState.hidden &&
                   _lifecycle != AppLifecycleState.paused) {
@@ -156,7 +164,9 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                 'maintenance' => (scheme.tertiary, Icons.build_outlined),
                 _ => (scheme.primary, Icons.info_outline_rounded),
               };
-              return SafeArea(
+              return _AnnouncementSwitcher(
+                child: SafeArea(
+                  key: ObjectKey(item),
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Semantics(
@@ -280,8 +290,33 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                     ),
                   ),
                 ),
-              );
+              ));
             },
           ),
+  );
+}
+
+/// Fades/scales the announcement card in and out (200ms in, 160ms out,
+/// from 0.96 — never from nothing). The card's own key makes a new
+/// announcement animate again; settled geometry is unchanged.
+class _AnnouncementSwitcher extends StatelessWidget {
+  const _AnnouncementSwitcher({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 200),
+    reverseDuration: const Duration(milliseconds: 160),
+    switchInCurve: ArmanMotion.easeOut,
+    switchOutCurve: ArmanMotion.easeOut,
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation,
+      child: ScaleTransition(
+        scale: Tween(begin: 0.96, end: 1.0).animate(animation),
+        child: child,
+      ),
+    ),
+    child: child,
   );
 }

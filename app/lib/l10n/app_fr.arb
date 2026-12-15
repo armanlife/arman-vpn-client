@@ -479,6 +479,8 @@
   "tunInstallWaiting": "En attente de l'autorisation d'installer le service TUN…",
   "tunInstallCancelled": "Le mode TUN a besoin une fois de l'autorisation administrateur. Elle n'a pas été donnée : le mode n'a pas changé.",
   "tunInstallFailed": "Impossible d'installer le service TUN : {error}",
+  "tunServiceMissingExecutable": "Le programme du service TUN est introuvable : {path}",
+  "tunUnavailableHere": "Le mode TUN n'est pas disponible ici.",
   "tunStarting": "Démarrage du mode TUN…",
   "tunFailed": "Le mode TUN n'a pas pu démarrer. Nouvel essai…",
   "tunLost": "Le mode TUN s'est arrêté de manière inattendue. Nouvel essai…",

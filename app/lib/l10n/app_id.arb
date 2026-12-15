@@ -479,6 +479,8 @@
   "tunInstallWaiting": "Menunggu izin untuk memasang layanan TUN…",
   "tunInstallCancelled": "Mode TUN memerlukan izin administrator sekali. Izin tidak diberikan, jadi mode tidak berubah.",
   "tunInstallFailed": "Tidak dapat memasang layanan TUN: {error}",
+  "tunServiceMissingExecutable": "Program layanan TUN tidak ditemukan: {path}",
+  "tunUnavailableHere": "Mode TUN tidak tersedia di sini.",
   "tunStarting": "Menyalakan mode TUN…",
   "tunFailed": "Mode TUN tidak dapat menyala. Mencoba lagi…",
   "tunLost": "Mode TUN berhenti tiba-tiba. Mencoba lagi…",

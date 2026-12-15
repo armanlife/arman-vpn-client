@@ -35,6 +35,22 @@ String connectionModeShown(CoreStatus status) => switch (status.systemProxy) {
   _ => 'clear',
 };
 
+/// What a failed TUN service install/remove says, in the user's words:
+/// coded failures are named in full; the service's own words pass
+/// through as the detail of the install/remove failure.
+String tunServiceFailureText(
+  AppLocalizations l,
+  TunServiceFailed failure, {
+  required bool installing,
+}) => switch (failure.code) {
+  'missing-executable' => l.tunServiceMissingExecutable(failure.detail),
+  'unavailable-here' => l.tunUnavailableHere,
+  _ =>
+    installing
+        ? l.tunInstallFailed(failure.error)
+        : l.tunRemoveFailed(failure.error),
+};
+
 /// Installs the TUN service, with the system's administrator prompt;
 /// false, after telling the user, when it was declined or failed.
 Future<bool> installTunService(
@@ -49,8 +65,8 @@ Future<bool> installTunService(
       return true;
     case TunServiceCancelled():
       showError(context, l.tunInstallCancelled);
-    case TunServiceFailed(:final error):
-      showError(context, l.tunInstallFailed(error));
+    case TunServiceFailed failure:
+      showError(context, tunServiceFailureText(l, failure, installing: true));
   }
   return false;
 }

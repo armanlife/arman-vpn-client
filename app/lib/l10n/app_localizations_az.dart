@@ -1725,6 +1725,14 @@ class AppLocalizationsAz extends AppLocalizations {
   }
 
   @override
+  String tunServiceMissingExecutable(String path) {
+    return 'TUN xidmət proqramı yoxdur: $path';
+  }
+
+  @override
+  String get tunUnavailableHere => 'TUN rejimi burada mövcud deyil.';
+
+  @override
   String get tunStarting => 'TUN rejimi işə salınır…';
 
   @override

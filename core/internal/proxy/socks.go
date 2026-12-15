@@ -318,6 +318,13 @@ func handshakeSOCKS5Request(conn net.Conn, auth *socksCredentials) (byte, string
 		return 0, "", socksReplyFailure, err
 	}
 	port := binary.BigEndian.Uint16(portBytes)
+	// A CONNECT target must be a name the H1 upstream can write into a
+	// request line. (UDP ASSOCIATE carries no such target: its address
+	// is the client's own hint and its port is often 0.)
+	if reqHeader[1] == socksCmdConnect &&
+		(port == 0 || (reqHeader[3] == socksAtypDomain && !validHostName(host))) {
+		return 0, "", socksReplyFailure, fmt.Errorf("invalid target address")
+	}
 	return reqHeader[1], net.JoinHostPort(host, fmt.Sprintf("%d", port)), socksReplySuccess, nil
 }
 

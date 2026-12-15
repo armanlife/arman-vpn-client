@@ -173,7 +173,9 @@ func TestECHServersAddTheFallbackOnes(t *testing.T) {
 	for _, s := range r.echServers() {
 		names = append(names, s.String())
 	}
-	want := []string{"1.1.1.1", "9.9.9.9", "https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query", "8.8.8.8"}
+	// The fallbacks are the encrypted (DoH) ones only: no plain-UDP
+	// fallback may reveal the relay name before ECH hides it.
+	want := []string{"1.1.1.1", "9.9.9.9", "https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"}
 	if len(names) != len(want) {
 		t.Fatalf("got %v, want %v", names, want)
 	}

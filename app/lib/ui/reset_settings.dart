@@ -67,8 +67,6 @@ class ResetSettingsTile extends StatelessWidget {
     });
     if (!done || !context.mounted) return;
     onReset?.call();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l.resetSettingsDone)),
-    );
+    showToast(context, l.resetSettingsDone);
   }
 }

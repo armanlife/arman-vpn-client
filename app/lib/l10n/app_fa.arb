@@ -479,6 +479,8 @@
   "tunInstallWaiting": "در انتظار اجازه برای نصب سرویس TUN…",
   "tunInstallCancelled": "حالت TUN یک بار اجازه Administrator لازم دارد. این اجازه داده نشد و حالت عوض نشد.",
   "tunInstallFailed": "نصب سرویس TUN ممکن نشد: {error}",
+  "tunServiceMissingExecutable": "برنامه سرویس TUN پیدا نشد: {path}",
+  "tunUnavailableHere": "حالت TUN در اینجا در دسترس نیست.",
   "tunStarting": "در حال روشن کردن حالت TUN…",
   "tunFailed": "حالت TUN روشن نشد؛ دوباره تلاش می‌شود…",
   "tunLost": "حالت TUN ناگهان خاموش شد؛ دوباره تلاش می‌شود…",

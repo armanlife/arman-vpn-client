@@ -61,6 +61,10 @@ func (s *SOCKSServer) serveHTTP(client *bufferedConn, clientAddr string, start t
 
 	if req.Method == http.MethodConnect {
 		target := withDefaultPort(req.Host, "443")
+		if !validAuthority(target) {
+			writeHTTPError(client, http.StatusBadRequest, "Invalid target address.", "")
+			return
+		}
 		upstream, err := s.openTarget(client, target, clientAddr, s.inbound("http"))
 		if err != nil {
 			writeHTTPError(client, httpStatusFor(err), httpErrorText(target, err), "")

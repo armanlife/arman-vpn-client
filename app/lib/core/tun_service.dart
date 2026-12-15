@@ -16,10 +16,21 @@ class TunServiceCancelled extends TunServiceResult {
 }
 
 class TunServiceFailed extends TunServiceResult {
-  const TunServiceFailed(this.error);
+  const TunServiceFailed(this.error, {this.code = '', this.detail = ''});
 
-  /// Why, in the program's English.
+  /// Why, in the program's English (the service's own stderr text for
+  /// failures it reported; kept for logs and coded failures alike).
   final String error;
+
+  /// Machine-readable kind for app-authored failures
+  /// (`missing-executable`, `unavailable-here`), so the UI can word
+  /// them in the user's language. Empty when [error] is the service's
+  /// own text.
+  final String code;
+
+  /// Interpolation detail for coded failures (the missing program's
+  /// path for `missing-executable`).
+  final String detail;
 }
 
 /// The TUN mode's service (core/cmd/arman-vpn-tun), beside the core: its
@@ -50,7 +61,11 @@ class TunService {
   /// the reason on the standard error (core/cmd/arman-vpn-tun).
   Future<TunServiceResult> _run(String command, String? prompt) async {
     if (!File(executable).existsSync()) {
-      return TunServiceFailed('$executable is missing');
+      return TunServiceFailed(
+        '$executable is missing',
+        code: 'missing-executable',
+        detail: executable,
+      );
     }
     try {
       final r = await Process.run(

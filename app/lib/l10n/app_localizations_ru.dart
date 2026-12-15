@@ -1739,6 +1739,14 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String tunServiceMissingExecutable(String path) {
+    return 'Отсутствует программа службы TUN: $path';
+  }
+
+  @override
+  String get tunUnavailableHere => 'Режим TUN здесь недоступен.';
+
+  @override
   String get tunStarting => 'Включение режима TUN…';
 
   @override

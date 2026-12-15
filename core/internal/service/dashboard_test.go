@@ -240,6 +240,54 @@ func TestDashboardLoginProtectsAPI(t *testing.T) {
 	}
 }
 
+// Signing out rotates the session key, so the signed-out cookie stays
+// revoked in a fresh server over the same data (a restart), not just
+// in this run's denylist. A fresh login still works afterwards.
+func TestDashboardLogoutRevokesAcrossRestart(t *testing.T) {
+	d := newTestDaemon(t)
+	cfg := d.config()
+	cfg.Dashboard.Username = "admin"
+	password := "correct horse"
+	if _, err := d.updateSettings(cfg, &password); err != nil {
+		t.Fatal(err)
+	}
+	c := newDashboardClient(t, d)
+	rec := c.do(http.MethodPost, "/api/session", map[string]string{"username": "admin", "password": password})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected the login to succeed, got %d %s", rec.Code, rec.Body)
+	}
+	for _, cookie := range rec.Result().Cookies() {
+		if cookie.Name == sessionCookieName {
+			c.cookie = cookie
+		}
+	}
+	if c.cookie == nil {
+		t.Fatal("the login set no session cookie")
+	}
+	if rec := c.do(http.MethodGet, "/api/status", nil); rec.Code != http.StatusOK {
+		t.Fatalf("expected the session to authorize, got %d", rec.Code)
+	}
+	oldCookie := c.cookie
+
+	if rec := c.do(http.MethodDelete, "/api/session", nil); rec.Code != http.StatusOK {
+		t.Fatalf("expected the logout to succeed, got %d", rec.Code)
+	}
+
+	// A fresh server (restart) with an empty denylist must still refuse
+	// the signed-out cookie.
+	restarted := newDashboardClient(t, d)
+	restarted.cookie = oldCookie
+	if rec := restarted.do(http.MethodGet, "/api/status", nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected the signed-out cookie to stay revoked after a restart, got %d", rec.Code)
+	}
+
+	// Signing in again mints a cookie the rotated key accepts.
+	rec = restarted.do(http.MethodPost, "/api/session", map[string]string{"username": "admin", "password": password})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected a fresh login after logout, got %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestDashboardSettingsValidateAndApply(t *testing.T) {
 	d := newTestDaemon(t)
 	c := newDashboardClient(t, d)
@@ -270,6 +318,42 @@ func TestDashboardSettingsValidateAndApply(t *testing.T) {
 	saved, _, err := config.Load(d.paths.Config)
 	if err != nil || saved.Accounts.SwitchThresholdPercent != 80 {
 		t.Fatalf("expected the threshold to be saved, got %v %v", saved.Accounts, err)
+	}
+}
+
+// Settings reads never serve the proxy passwords, and saving the masked
+// config back keeps the stored ones (blank means unchanged, as with the
+// dashboard password hash).
+func TestSettingsPasswordsMaskedAndKeptOnSave(t *testing.T) {
+	d := newTestDaemon(t)
+	c := newDashboardClient(t, d)
+
+	settings := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
+	cfg := settings.Config
+	cfg.Proxy.Username, cfg.Proxy.Password = "user", "proxy-secret"
+	cfg.Network.UpstreamProxy = "127.0.0.1:2080"
+	cfg.Network.UpstreamProxyUsername, cfg.Network.UpstreamProxyPassword = "up", "up-secret"
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": cfg}); rec.Code != http.StatusOK {
+		t.Fatalf("setting the passwords: %d %s", rec.Code, rec.Body)
+	}
+
+	view := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
+	if view.Config.Proxy.Password != "" || view.Config.Network.UpstreamProxyPassword != "" {
+		t.Fatal("the settings API must not reveal the proxy passwords")
+	}
+
+	// Saving an unrelated change with the masked (blank) passwords keeps them.
+	next := view.Config
+	next.Accounts.SwitchThresholdPercent = 81
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": next}); rec.Code != http.StatusOK {
+		t.Fatalf("saving with masked passwords: %d %s", rec.Code, rec.Body)
+	}
+	saved, _, err := config.Load(d.paths.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Proxy.Password != "proxy-secret" || saved.Network.UpstreamProxyPassword != "up-secret" {
+		t.Fatalf("the stored passwords were lost: %q / %q", saved.Proxy.Password, saved.Network.UpstreamProxyPassword)
 	}
 }
 

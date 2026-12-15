@@ -1032,6 +1032,15 @@
       }
     }
   },
+  "tunServiceMissingExecutable": "The TUN service program is missing: {path}",
+  "@tunServiceMissingExecutable": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "tunUnavailableHere": "TUN mode is not available here.",
   "tunStarting": "Starting TUN mode…",
   "tunFailed": "TUN mode couldn't start. Trying again…",
   "tunLost": "TUN mode stopped unexpectedly. Trying again…",

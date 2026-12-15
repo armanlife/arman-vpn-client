@@ -18,8 +18,9 @@ import (
 //	-ldflags "-X github.com/armanlife/arman-vpn-client/core/internal/signing.Key=..."
 //
 // The release build uses the release key, whose private half only CI holds
-// (the secret ARMAN_VPN_SIGNING_KEY); a local build may use a developer
-// key. A build without one takes no updates.
+// (the secret FIREFOX_VPN_SIGNING_KEY, passed to builds as the
+// ARMAN_VPN_SIGNING_KEY environment variable); a local build may use a
+// developer key. A build without one takes no updates.
 var Key string
 
 // ErrNoKey means this build has no key, so it takes no updates.

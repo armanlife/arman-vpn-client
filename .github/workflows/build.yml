@@ -94,10 +94,16 @@ jobs:
         working-directory: core
         run: |
           go vet ./...
-          go test ./...
+          go test -count=1 -timeout 15m ./...
+          # Race detection on the concurrency-dense packages. A full-suite
+          # race run would multiply the job's time several-fold.
+          go test -race -count=1 -timeout 15m ./internal/proxy/ ./internal/service/ ./internal/guardian/ ./internal/tunservice/
           # The TUN stack's tests need sing-tun's gVisor stack.
           go vet -tags with_gvisor ./internal/tunstack/
           go test -tags with_gvisor ./internal/tunstack/
+          # The live and e2e builds must at least compile, so they cannot
+          # rot unnoticed between releases.
+          go vet -tags "live e2e with_gvisor" ./...
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -116,8 +122,40 @@ jobs:
           flutter analyze
           flutter test
 
+  # The Windows-only tests (system proxy, WFP, egress) run here; the
+  # Linux job above cannot compile them, and the release build below
+  # needs this job.
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - name: Core (Windows)
+        shell: pwsh
+        working-directory: core
+        run: |
+          go vet ./...
+          go test -count=1 -timeout 15m ./...
+
+  # Installer and build scripts are executed by users (install.sh from
+  # main, the systemd helper as root), so their syntax and the relay
+  # sample's PHP are checked on every pull request, not at release.
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Shell scripts and relay PHP
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck php-cli
+          for f in install.sh docker/entrypoint.sh scripts/*.sh core/scripts/*.sh; do bash -n "$f"; done
+          shellcheck --severity=error install.sh docker/entrypoint.sh scripts/*.sh core/scripts/*.sh
+          php -l docs/relay/php/relay.php
+
   windows:
-    needs: test
+    needs: [test, test-windows]
     # Built unless the repository variable PLATFORMS (Settings, Secrets and
     # variables, Actions, Variables) is set and leaves it out, e.g. "linux".
     if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && (vars.PLATFORMS == '' || contains(vars.PLATFORMS, 'windows'))
@@ -616,7 +654,7 @@ jobs:
           ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
         run: |
           if [ -z "$ARMAN_VPN_SIGNING_KEY" ]; then
-            echo "::error::no release key (the secret ARMAN_VPN_SIGNING_KEY): the apps could not install this release"
+            echo "::error::no release key (the secret FIREFOX_VPN_SIGNING_KEY): the apps could not install this release"
             exit 1
           fi
           go run ./tools/sign ../release/SHA256SUMS.txt

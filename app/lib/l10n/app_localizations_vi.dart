@@ -1725,6 +1725,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String tunServiceMissingExecutable(String path) {
+    return 'Thiếu chương trình dịch vụ TUN: $path';
+  }
+
+  @override
+  String get tunUnavailableHere => 'Chế độ TUN không khả dụng tại đây.';
+
+  @override
   String get tunStarting => 'Đang bật chế độ TUN…';
 
   @override

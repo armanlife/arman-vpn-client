@@ -11,8 +11,8 @@ The current source and nearby tests are authoritative. These guides explain exis
 | First development task | [Development workflow](DEVELOPMENT.md), [architecture](ARCHITECTURE.md) | `go.mod` and the affected source file |
 | Login, OAuth, Guardian, quota | [Authentication](AUTHENTICATION.md) | `internal/fxa`, `internal/guardian`, `internal/proxy/proxypass.go` |
 | Multi-account mode, config.json, data folder | [Multi-account mode](MULTI-ACCOUNT.md) | `internal/accounts`, `internal/config`, `internal/proxy/accounts.go`, `internal/service/daemon.go` |
-| Web dashboard, API, sign-in steps | [Dashboard](DASHBOARD.md) | `cmd/arman-vpn-core`: `dashboard.go`, `dashboard_api.go`, `signin_flow.go`, `web/` |
-| SOCKS, H2/H3, renewal, pool, concurrency | [Sessions and transports](SESSIONS.md) | `cmd/arman-vpn-core`: `socks.go`, `upstream_h2.go`, `pool.go`, `controller.go`, `renewal.go` |
+| Web dashboard, API, sign-in steps | [Dashboard](DASHBOARD.md) | `internal/service`: `dashboard.go`, `dashboard_api.go`, `signin_flow.go`, `web/` |
+| SOCKS, H2/H3, renewal, pool, concurrency | [Sessions and transports](SESSIONS.md) | `internal/proxy`: `socks.go`, `upstream_h2.go`, `pool.go`, `controller.go`, `renewal.go` |
 | Settings, server selection, data-folder files | [Configuration and state](CONFIGURATION.md) | `internal/config`, `proxy.ResolveWithStateAndCountry`, state helpers |
 | Implement a behavior change | [Change guide](CHANGE-GUIDE.md) | The matching source/test row |
 | Operate or troubleshoot the proxy | [Operator guide](OPERATOR.md) | Dashboard, `-help`, installer as applicable |

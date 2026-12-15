@@ -20,14 +20,14 @@ import (
 var ErrNoECH = errors.New("no ECH key in its DNS")
 
 // echFallbackSpecs are asked for ECH keys besides the configured servers.
-// Plain DNS is among them: a network that blocks encrypted DNS often lets
-// it through. A forged key cannot pass a wrong server: the handshake then
-// fails, and the certificate is checked as always.
+// Encrypted transports only: a plaintext UDP query would reveal the
+// relay's hostname to the local network before ECH could hide it, and a
+// forged answer winning the race would force the plaintext-SNI
+// downgrade. (A plain-DNS server the user configured explicitly is
+// still asked, as for every other lookup.)
 var echFallbackSpecs = []string{
 	"https://1.1.1.1/dns-query",
 	"https://8.8.8.8/dns-query",
-	"udp://1.1.1.1",
-	"udp://8.8.8.8",
 }
 
 // echFallback builds the servers of echFallbackSpecs once; tests replace

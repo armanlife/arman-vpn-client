@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../platform.dart';
 import 'country_names.dart';
 import 'format.dart';
+import 'motion.dart';
 import 'local_country_names.dart';
 
 /// Where a Firefox Account is made: Mozilla's site.
@@ -818,6 +819,21 @@ void showError(BuildContext context, String message) {
     );
 }
 
+/// A short confirmation ("Saved", "Copied"): replaces any showing snackbar
+/// instead of queueing behind it, so it lands on the action that caused it.
+void showToast(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        width: 320,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+}
+
 /// An on/off choice in a "⋮" menu, as narrow as its name: a check box
 /// that shows the state, then the name (CheckedPopupMenuItem keeps a
 /// check's room even when off, which leaves the menu wide and empty).
@@ -841,6 +857,46 @@ PopupMenuItem<void> checkMenuItem({
     ],
   ),
 );
+
+/// Press feedback: the child scales to 0.97 on pointer-down and springs
+/// back on release (160ms, strong ease-out — instant scale when the system
+/// disables animations). Buttons must answer the press, not just the tap.
+class PressScale extends StatefulWidget {
+  const PressScale({super.key, required this.child, this.enabled = true});
+
+  final Widget child;
+  final bool enabled;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTapDown: (_) {
+        if (widget.enabled) _set(true);
+      },
+      onTapUp: (_) => _set(false),
+      onTapCancel: () => _set(false),
+      child: AnimatedScale(
+        scale: _down && widget.enabled ? 0.97 : 1,
+        duration: still ? Duration.zero : const Duration(milliseconds: 160),
+        curve: ArmanMotion.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
 
 /// A small on/off switch with its name beside it, for a page's toolbar
 /// (auto-scroll in the logs); the name toggles it too.

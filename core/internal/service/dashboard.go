@@ -42,7 +42,7 @@ const (
 	sessionLifetime     = 400 * 24 * time.Hour
 	failedLoginDelay    = time.Second
 	maxRequestBodyBytes = 1 << 20
-	minPasswordLength   = 6
+	minPasswordLength   = 12
 	// A sign-in link from the app works once, within loginLinkLifetime; at
 	// most maxLoginLinks wait at a time.
 	loginLinkLifetime = 15 * time.Minute
@@ -57,7 +57,8 @@ const (
 // the expiry, username, and password hash>" under the data folder's
 // session key (dashboard.key). It survives restarts and stays valid for
 // sessionLifetime, until the username or password changes (which signs
-// everyone out) or it is signed out.
+// everyone out) or someone signs out: logout rotates the session key,
+// which revokes every outstanding cookie durably, across restarts.
 type dashboardServer struct {
 	d *Daemon
 
@@ -77,7 +78,7 @@ func newDashboardServer(d *Daemon) *dashboardServer {
 // sessionToken signs a session for cfg's login that ends at expiry.
 func (s *dashboardServer) sessionToken(cfg config.Dashboard, expiry time.Time) string {
 	stamp := strconv.FormatInt(expiry.Unix(), 10)
-	mac := hmac.New(sha256.New, s.d.sessionKey)
+	mac := hmac.New(sha256.New, s.d.sessionKeyBytes())
 	mac.Write([]byte(stamp + "\x00" + cfg.Username + "\x00" + cfg.PasswordHash))
 	return stamp + "." + hex.EncodeToString(mac.Sum(nil))
 }
@@ -441,14 +442,19 @@ func writePage(w http.ResponseWriter, status int, name string) {
 
 func (s *dashboardServer) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil {
-		s.mu.Lock()
-		for value, expiry := range s.signedOut {
-			if time.Now().After(expiry) {
-				delete(s.signedOut, value)
+		if err := s.d.rotateSessionKey(); err != nil {
+			// Rotation failed: fall back to this run's denylist entry.
+			// The cookie still dies with this run, just not durably.
+			logx.Warn("rotating the dashboard session key at logout failed err=%s", logx.Err(err))
+			s.mu.Lock()
+			for value, expiry := range s.signedOut {
+				if time.Now().After(expiry) {
+					delete(s.signedOut, value)
+				}
 			}
+			s.signedOut[cookie.Value] = time.Now().Add(sessionLifetime)
+			s.mu.Unlock()
 		}
-		s.signedOut[cookie.Value] = time.Now().Add(sessionLifetime)
-		s.mu.Unlock()
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": false})

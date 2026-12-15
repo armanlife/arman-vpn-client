@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auto Backup (Android 6 to 11): everything, so a new phone keeps the
-     accounts and the settings, except what the core makes again: logs,
-     routing lists, caches, per-run files, and downloaded updates. -->
+<!-- Auto Backup (Android 6 to 11): settings and caches the core makes
+     again are excluded — and so are account credentials (core/accounts/,
+     which holds credentials.json and the key that decrypts stored
+     passwords), core/config.json (holds the upstream-proxy password) and
+     crash/logcat diagnostics. A new phone signs in again, or the user
+     transfers accounts deliberately with the in-app backup file. -->
 <full-backup-content>
     <exclude domain="file" path="core/logs/" />
     <exclude domain="file" path="core/routing/" />
@@ -10,4 +13,9 @@
     <exclude domain="file" path="core/local-api.token" />
     <exclude domain="file" path="core/tun2socks.yml" />
     <exclude domain="file" path="core/update/" />
+    <exclude domain="file" path="core/accounts/" />
+    <exclude domain="file" path="core/config.json" />
+    <exclude domain="file" path="core/crash-app.txt" />
+    <exclude domain="file" path="core/crash-go.txt" />
+    <exclude domain="file" path="core/android-log.txt" />
 </full-backup-content>

@@ -77,5 +77,40 @@ void main() {
       channel.handle({'kind': 'other'});
       expect(sessions, isEmpty);
     });
+
+    test('the hook installs only on Mozilla pages', () {
+      final hook = FxaWebChannel.hookJs('post(o);');
+      expect(hook, contains('location.hostname'));
+      expect(hook, contains(".endsWith('.firefox.com')"));
+      expect(hook, contains(".endsWith('.mozilla.org')"));
+    });
+  });
+
+  group('signInNavigationAllowed', () {
+    test('allows the sign-in pages', () {
+      for (final url in [
+        'https://accounts.firefox.com/?context=fx_desktop_v3',
+        'https://login.accounts.firefox.com/oauth',
+        'https://firefox.com/',
+        'https://www.mozilla.org/en-US/firefox/',
+      ]) {
+        expect(signInNavigationAllowed(url), isTrue, reason: url);
+      }
+    });
+
+    test('refuses everything else', () {
+      for (final url in [
+        'https://evil.example/',
+        'https://accounts.firefox.com.evil.example/',
+        'https://evilfirefox.com/',
+        'https://notfirefox.com/',
+        'http://accounts.firefox.com/',
+        'file:///etc/passwd',
+        'tg://resolve?domain=example',
+        'javascript:alert(1)',
+      ]) {
+        expect(signInNavigationAllowed(url), isFalse, reason: url);
+      }
+    });
   });
 }

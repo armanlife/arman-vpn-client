@@ -1732,6 +1732,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String tunServiceMissingExecutable(String path) {
+    return 'The TUN service program is missing: $path';
+  }
+
+  @override
+  String get tunUnavailableHere => 'TUN mode is not available here.';
+
+  @override
   String get tunStarting => 'Starting TUN mode…';
 
   @override

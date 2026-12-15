@@ -68,6 +68,22 @@ String _loginUrl(String email) => Uri.https('accounts.firefox.com', '/', {
   if (email.isNotEmpty) 'email': email,
 }).toString();
 
+/// Whether the sign-in view may navigate to [url]: Mozilla's own
+/// https pages only. Anything else (another site a redirect or a
+/// clicked link leads to, a custom scheme, plain http) is refused, so
+/// a page outside the flow can neither drive the sign-in nor receive
+/// the WebChannel hook. Subresource loads are not navigations and are
+/// unaffected.
+bool signInNavigationAllowed(String raw) {
+  final url = Uri.tryParse(raw);
+  if (url == null) return false;
+  return url.scheme == 'https' &&
+      (url.host == 'firefox.com' ||
+          url.host.endsWith('.firefox.com') ||
+          url.host == 'mozilla.org' ||
+          url.host.endsWith('.mozilla.org'));
+}
+
 /// A Firefox user agent: accounts.firefox.com only speaks its WebChannel
 /// to what looks like Firefox.
 String get _userAgent => Platform.isAndroid
@@ -122,6 +138,8 @@ class FxaWebChannel {
       '''
 (function () {
   if (window.__armanHooked) return;
+  var h = location.hostname;
+  if (!(h === 'firefox.com' || h.endsWith('.firefox.com') || h === 'mozilla.org' || h.endsWith('.mozilla.org'))) return;
   window.__armanHooked = true;
   var send = function (o) { try { $post } catch (e) {} };
   var onChannel = function (e) {
@@ -345,11 +363,17 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
       )
       ..setNavigationDelegate(
         wf.NavigationDelegate(
+          onNavigationRequest: (req) => signInNavigationAllowed(req.url)
+              ? wf.NavigationDecision.navigate
+              : wf.NavigationDecision.prevent,
           // Injected twice: early, and again for pages whose start was
-          // missed; the hook installs itself only once.
-          onPageStarted: (_) => c.runJavaScript(hook),
-          onPageFinished: (_) {
-            c.runJavaScript(hook);
+          // missed; the hook installs itself only once, and only on a
+          // page the flow may be on.
+          onPageStarted: (url) {
+            if (signInNavigationAllowed(url)) c.runJavaScript(hook);
+          },
+          onPageFinished: (url) {
+            if (signInNavigationAllowed(url)) c.runJavaScript(hook);
             if (mounted) setState(() => _loading = false);
           },
         ),

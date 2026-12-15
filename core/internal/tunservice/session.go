@@ -143,17 +143,21 @@ func newSession(s *Server, owner *tunapi.Conn, client string, protocol int, m tu
 
 func (s *session) iface() (string, uint32, uint64) { return s.name, s.index, s.luid }
 
-// route starts the stack and the routes, then the DNS filters, and
-// watches the adapter.
+// route installs the filters first, then starts the stack and the
+// routes, and watches the adapter. With the DNS block (and, on a
+// no-IPv6 adapter, the IPv6 block) in force before any route exists,
+// the startup window has no moment where traffic - DNS above all -
+// can leave outside the adapter. If starting the stack then fails,
+// the caller closes the session, which removes the filters again.
 func (s *session) route() error {
-	if err := s.dev.Start(); err != nil {
-		return err
-	}
 	filters, err := s.server.startFilters(s.index, s.trusted, s.noIPv6)
 	if err != nil {
 		return err
 	}
 	s.filters = filters
+	if err := s.dev.Start(); err != nil {
+		return err
+	}
 	go s.watch()
 	return nil
 }

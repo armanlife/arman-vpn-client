@@ -82,6 +82,7 @@ class AppSettings extends ChangeNotifier {
   Map<String, int> announcementSeen = const {};
   Map<String, int> announcementAcknowledged = const {};
   Future<void> _saveTail = Future.value();
+  bool _saveQueued = false;
 
   /// Starts the app in the tray when the user signs in to Windows; on
   /// unless the user turned it off.
@@ -206,8 +207,16 @@ class AppSettings extends ChangeNotifier {
     final s = AppSettings(
       file: File('$dataDir${Platform.pathSeparator}app-settings.json'),
     );
+    final String raw;
     try {
-      final j = jsonDecode(await s.file!.readAsString());
+      raw = await s.file!.readAsString();
+    } on FileSystemException {
+      // First run: defaults, and the welcome page.
+      s.firstRun = true;
+      return s;
+    }
+    try {
+      final j = jsonDecode(raw);
       if (j is Map<String, Object?>) {
         if (j['language'] case final String l
             when supportedLanguages.contains(l)) {
@@ -247,7 +256,9 @@ class AppSettings extends ChangeNotifier {
           final String t => DateTime.tryParse(t),
           _ => null,
         };
-        s.updateCheckedBy = j['update_checked_by'] as String? ?? '';
+        s.updateCheckedBy = j['update_checked_by'] is String
+            ? j['update_checked_by'] as String
+            : '';
         s.lowQuotaDismissedAt = switch (j['low_quota_dismissed_at']) {
           final String t => DateTime.tryParse(t),
           _ => null,
@@ -260,11 +271,13 @@ class AppSettings extends ChangeNotifier {
           s.hiddenConnectionColumns = {...v.whereType<String>()};
         }
       }
-    } on FileSystemException {
-      // First run: defaults, and the welcome page.
-      s.firstRun = true;
     } on FormatException {
-      // A broken file: defaults, rewritten on the next change.
+      // A broken (torn) file: defaults, rewritten on the next change.
+      // Preserve an explicit autostart-off the torn text still carries:
+      // the default is on, and corruption must not turn it back on.
+      if (RegExp(r'"autostart"\s*:\s*false').hasMatch(raw)) {
+        s.autostart = false;
+      }
     }
     return s;
   }
@@ -321,7 +334,25 @@ class AppSettings extends ChangeNotifier {
     this.closeAction = closeAction ?? this.closeAction;
     this.signInMethod = signInMethod ?? this.signInMethod;
     notifyListeners();
-    _saveTail = _saveTail.then((_) => _save());
+    _queueSave();
+  }
+
+  /// Saves in the background, coalesced: a save already queued reads the
+  /// latest state when it runs, so rapid updates write once. The tail
+  /// also recovers from a failed save instead of staying poisoned.
+  void _queueSave() {
+    if (_saveQueued) return;
+    _saveQueued = true;
+    _saveTail = _saveTail.then(
+      (_) async {
+        _saveQueued = false;
+        await _save();
+      },
+      onError: (_) async {
+        _saveQueued = false;
+        await _save();
+      },
+    );
   }
 
   Future<void> _save() async {
@@ -329,35 +360,48 @@ class AppSettings extends ChangeNotifier {
     if (f == null) return;
     try {
       await f.parent.create(recursive: true);
-      await f.writeAsString(
-        const JsonEncoder.withIndent('  ').convert({
-          'language': language,
-          'theme': themeMode.name,
-          'close': closeAction.name,
-          'signin_method': signInMethod.name,
-          'welcome_done': !firstRun,
-          'show_public_ip': showPublicIp,
-          'show_app_mode_switch': showAppModeSwitch,
-          'low_quota_dismissed_at': lowQuotaDismissedAt?.toIso8601String(),
-          'dismissed_update': dismissedUpdate,
-          'dismissed_update_at': dismissedUpdateAt?.toIso8601String(),
-          'update_checked_at': updateCheckedAt?.toIso8601String(),
-          'update_checked_by': updateCheckedBy,
-          'update_version': updateVersion,
-          'update_url': updateUrl,
-          'update_details': updateDetails,
-          'announcement_cache': announcementCache,
-          'announcement_seen': announcementSeen,
-          'announcement_acknowledged': announcementAcknowledged,
-          'autostart': autostart,
-          'autostart_shows_window': autostartShowsWindow,
-          'auto_connect': autoConnect,
-          'udp_notice': udpNotice,
-          'hidden_connection_columns': hiddenConnectionColumns.toList(),
-        }),
-      );
-    } on FileSystemException {
-      // Not fatal: the choice holds until the app quits.
+      // Unencodable values (a future core's new shape in the caches)
+      // become null instead of failing the whole save.
+      final data = JsonEncoder.withIndent('  ', (_) => null).convert({
+        'language': language,
+        'theme': themeMode.name,
+        'close': closeAction.name,
+        'signin_method': signInMethod.name,
+        'welcome_done': !firstRun,
+        'show_public_ip': showPublicIp,
+        'show_app_mode_switch': showAppModeSwitch,
+        'low_quota_dismissed_at': lowQuotaDismissedAt?.toIso8601String(),
+        'dismissed_update': dismissedUpdate,
+        'dismissed_update_at': dismissedUpdateAt?.toIso8601String(),
+        'update_checked_at': updateCheckedAt?.toIso8601String(),
+        'update_checked_by': updateCheckedBy,
+        'update_version': updateVersion,
+        'update_url': updateUrl,
+        'update_details': updateDetails,
+        'announcement_cache': announcementCache,
+        'announcement_seen': announcementSeen,
+        'announcement_acknowledged': announcementAcknowledged,
+        'autostart': autostart,
+        'autostart_shows_window': autostartShowsWindow,
+        'auto_connect': autoConnect,
+        'udp_notice': udpNotice,
+        'hidden_connection_columns': hiddenConnectionColumns.toList(),
+      });
+      // Write beside the file, then rename over it: a crash mid-write
+      // can tear the temp file, never the settings themselves.
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(data, flush: true);
+      try {
+        await tmp.rename(f.path);
+      } on FileSystemException {
+        // The rename could not replace (locked destination): write
+        // through, and leave the temp file for the next save to reuse.
+        await f.writeAsString(data, flush: true);
+      }
+    } catch (_) {
+      // Not fatal: the choice holds until the app quits, and the next
+      // update saves again. Never throw: a failed save completing the
+      // chain with an error would swallow every later save.
     }
   }
 }

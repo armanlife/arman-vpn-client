@@ -422,6 +422,8 @@ type DNS struct {
 	// IP[:port] (plain DNS). Empty uses the system resolver.
 	Servers []string `json:"servers"`
 	// FallbackToSystem uses the system resolver when every server fails.
+	// Off by default: the local resolver is what encrypted DNS keeps the
+	// core's own hostnames from learning.
 	FallbackToSystem bool `json:"fallback_to_system"`
 }
 
@@ -470,8 +472,7 @@ func Default() Config {
 			WarpEnabled:        true,
 		},
 		DNS: DNS{
-			Servers:          append([]string(nil), DefaultDNSServers...),
-			FallbackToSystem: true,
+			Servers: append([]string(nil), DefaultDNSServers...),
 		},
 		// Proxy only until the user chooses the system proxy; the choice is
 		// kept here.
@@ -902,6 +903,11 @@ func (c Config) Validate() error {
 	if err := ValidateRelay(c.Network.APIRelay); err != nil {
 		return fmt.Errorf("network.api_relay: %w", err)
 	}
+	if ep := strings.TrimSpace(c.Network.GuardianEndpoint); ep != "" {
+		if err := ValidateRelay(ep); err != nil {
+			return fmt.Errorf("network.guardian_endpoint: %w", err)
+		}
+	}
 	switch c.Network.APIRelayECH {
 	case "", RelayECHOff, RelayECHOn, RelayECHRequire:
 	default:
@@ -983,6 +989,11 @@ func validateListen(field, addr string) error {
 		return fmt.Errorf("%s %q must be host:port: %w", field, addr, err)
 	}
 	if port == "" || (host != "" && net.ParseIP(host) == nil && host != "localhost") {
+		return fmt.Errorf("%s %q must be an IP address and port", field, addr)
+	}
+	// A numeric port in range; 0 is allowed (an ephemeral listen port,
+	// as embedders and tests use), unlike a dial target.
+	if n, err := strconv.ParseUint(port, 10, 32); err != nil || n > 65535 {
 		return fmt.Errorf("%s %q must be an IP address and port", field, addr)
 	}
 	return nil

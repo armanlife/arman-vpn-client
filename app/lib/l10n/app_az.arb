@@ -479,6 +479,8 @@
   "tunInstallWaiting": "TUN xidmətini quraşdırmaq üçün icazə gözlənilir…",
   "tunInstallCancelled": "TUN rejimi bir dəfə administrator icazəsi tələb edir. İcazə verilmədi, ona görə rejim dəyişmədi.",
   "tunInstallFailed": "TUN xidmətini quraşdırmaq alınmadı: {error}",
+  "tunServiceMissingExecutable": "TUN xidmət proqramı yoxdur: {path}",
+  "tunUnavailableHere": "TUN rejimi burada mövcud deyil.",
   "tunStarting": "TUN rejimi işə salınır…",
   "tunFailed": "TUN rejimi işə düşmədi. Yenidən cəhd edilir…",
   "tunLost": "TUN rejimi gözlənilmədən dayandı. Yenidən cəhd edilir…",

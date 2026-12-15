@@ -3,9 +3,14 @@ import 'package:arman_vpn/core/core_api.dart';
 import 'package:arman_vpn/core/core_controller.dart';
 import 'package:arman_vpn/core/models.dart';
 
-/// A core whose next [failNext] reads fail as if the connection dropped.
+/// A core whose next [failNext] reads fail as if the connection dropped,
+/// whose next [errorNext] status reads answer an API error, and whose
+/// next [accountsFailNext] account reads fail the same way.
 class _FlakyApi implements CoreApi {
   int failNext = 0;
+  int errorNext = 0;
+  int accountsFailNext = 0;
+  String phase = 'off';
 
   @override
   Future<CoreStatus> status() async {
@@ -13,13 +18,23 @@ class _FlakyApi implements CoreApi {
       failNext--;
       throw const CoreUnavailable(CoreProblem.notAnswering, 'connection reset');
     }
+    if (errorNext > 0) {
+      errorNext--;
+      throw const CoreApiException(500, 'wedged');
+    }
     return CoreStatus.fromJson({
-      'state': {'phase': 'off', 'message': 'Proxy off'},
+      'state': {'phase': phase, 'message': 'Proxy off'},
     });
   }
 
   @override
-  Future<AccountList> accounts() async => AccountList.fromJson({});
+  Future<AccountList> accounts() async {
+    if (accountsFailNext > 0) {
+      accountsFailNext--;
+      throw const CoreApiException(500, 'accounts wedged');
+    }
+    return AccountList.fromJson({});
+  }
 
   @override
   void close() {}
@@ -186,6 +201,61 @@ void main() {
     expect(core.unavailable?.problem, CoreProblem.notAnswering);
     await core.refresh();
     expect(core.unavailable, isNull, reason: 'it answers again');
+    core.dispose();
+  });
+
+  // A core that stays up but only answers errors must not leave the last
+  // status showing as current forever.
+  test('repeated API errors do not leave a stale connected state', () async {
+    final api = _FlakyApi();
+    final core = CoreController(
+      () async => api,
+      pollInterval: const Duration(hours: 1),
+    );
+    await core.refresh();
+    expect(core.unavailable, isNull);
+    expect(core.connected, isTrue);
+
+    api.errorNext = 1;
+    await core.refresh();
+    expect(core.unavailable, isNull, reason: 'a single error is retried');
+    await core.refresh();
+    expect(core.unavailable, isNull);
+
+    api.errorNext = 2;
+    await core.refresh();
+    await core.refresh();
+    expect(core.unavailable?.problem, CoreProblem.notAnswering);
+    expect(core.connected, isFalse);
+
+    await core.refresh();
+    expect(core.unavailable, isNull, reason: 'it answers again');
+    core.dispose();
+  });
+
+  // When the status read succeeds but the accounts read fails, neither
+  // half of the new pair is shown.
+  test('a failed accounts read does not half-update the status', () async {
+    final api = _FlakyApi();
+    final core = CoreController(
+      () async => api,
+      pollInterval: const Duration(hours: 1),
+    );
+    await core.refresh();
+    expect(core.status?.state.phase, Phase.off);
+
+    api.phase = 'running';
+    api.accountsFailNext = 1;
+    await core.refresh(accountsToo: true);
+    expect(
+      core.status?.state.phase,
+      Phase.off,
+      reason: 'status not half-applied',
+    );
+    expect(core.unavailable, isNull, reason: 'one failure is retried');
+
+    await core.refresh(accountsToo: true);
+    expect(core.status?.state.phase, Phase.running);
     core.dispose();
   });
 }

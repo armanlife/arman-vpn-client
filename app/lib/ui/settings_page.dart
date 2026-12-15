@@ -397,14 +397,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return ok;
   }
 
-  void _toast(String text) => ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(text),
-      behavior: SnackBarBehavior.floating,
-      width: 320,
-      duration: const Duration(seconds: 2),
-    ),
-  );
+  void _toast(String text) => showToast(context, text);
 
   /// Removes the TUN service; in TUN mode the core first goes back to proxy
   /// only, so the computer is not left without its connection mode.
@@ -425,8 +418,11 @@ class _SettingsPageState extends State<SettingsPage> {
         showError(context, l.tunServiceRemoved);
       case TunServiceCancelled():
         break;
-      case TunServiceFailed(:final error):
-        showError(context, l.tunRemoveFailed(error));
+      case TunServiceFailed failure:
+        showError(
+          context,
+          tunServiceFailureText(l, failure, installing: false),
+        );
     }
   }
 
