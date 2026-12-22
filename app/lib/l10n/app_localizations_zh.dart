@@ -1765,6 +1765,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addRunningProgram => '从正在运行的程序中选择';
 
   @override
+  String get addInstalledProgram => '从已安装的程序中选择…';
+
+  @override
+  String get installedProgramsHint => '本机已安装的应用。安装新程序后刷新列表即可。';
+
+  @override
+  String get installedProgramsEmpty => '没有找到已安装的程序。';
+
+  @override
+  String get refreshInstalledPrograms => '刷新列表';
+
+  @override
   String get addProgramFile => '选择文件…';
 
   @override
@@ -3799,6 +3811,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get addRunningProgram => '從正在執行的程式中選擇';
+
+  @override
+  String get addInstalledProgram => '從已安裝的程式中選擇…';
+
+  @override
+  String get installedProgramsHint => '本機已安裝的應用程式。安裝新程式後重新整理清單即可。';
+
+  @override
+  String get installedProgramsEmpty => '沒有找到已安裝的程式。';
+
+  @override
+  String get refreshInstalledPrograms => '重新整理清單';
 
   @override
   String get addProgramFile => '選擇檔案…';

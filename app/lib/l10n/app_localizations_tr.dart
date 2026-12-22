@@ -1845,6 +1845,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get addRunningProgram => 'Çalışan programlardan';
 
   @override
+  String get addInstalledProgram => 'Yüklü programlardan…';
+
+  @override
+  String get installedProgramsHint =>
+      'Bu bilgisayarda yüklü uygulamalar. Yeni bir uygulama yükledikten sonra listeyi yenileyin.';
+
+  @override
+  String get installedProgramsEmpty => 'Yüklü program bulunamadı.';
+
+  @override
+  String get refreshInstalledPrograms => 'Listeyi yenile';
+
+  @override
   String get addProgramFile => 'Dosya seç…';
 
   @override

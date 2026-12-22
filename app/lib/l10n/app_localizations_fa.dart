@@ -1829,6 +1829,19 @@ class AppLocalizationsFa extends AppLocalizations {
   String get addRunningProgram => 'از برنامه‌های در حال اجرا';
 
   @override
+  String get addInstalledProgram => 'از برنامههای نصبشده…';
+
+  @override
+  String get installedProgramsHint =>
+      'برنامه‌های نصب‌شده روی این رایانه. پس از نصب برنامه‌ای جدید، فهرست را بازخوانی کنید.';
+
+  @override
+  String get installedProgramsEmpty => 'برنامه نصبشدهای پیدا نشد.';
+
+  @override
+  String get refreshInstalledPrograms => 'بازخوانی فهرست';
+
+  @override
   String get addProgramFile => 'انتخاب فایل…';
 
   @override

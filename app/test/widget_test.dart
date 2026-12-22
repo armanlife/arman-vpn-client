@@ -462,6 +462,15 @@ class FakeApi implements CoreApi {
     for (final p in running) RunningProgram.fromJson(p),
   ];
 
+  /// The applications installed on the computer, from the Start menu
+  /// (GET /api/tun/installed).
+  List<Map<String, Object?>> installed = [];
+
+  @override
+  Future<List<InstalledProgram>> installedPrograms() async => [
+    for (final p in installed) InstalledProgram.fromJson(p),
+  ];
+
   /// The email of the last sign-in started.
   String signInEmail = '';
 
@@ -4793,7 +4802,12 @@ void main() {
       final (api, core, _) = await pumpTun(
         tester,
         mode: 'tun',
-        tun: {'state': 'on', 'installed': true, 'programs_supported': true},
+        tun: {
+          'state': 'on',
+          'installed': true,
+          'programs_supported': true,
+          'installed_programs_supported': true,
+        },
       );
       api.config['tun'] = {
         'programs': [
@@ -4845,25 +4859,87 @@ void main() {
         {'name': 'steam.exe', 'udp_only': true},
       ]);
 
-      // The three ways to add one.
+      // The applications installed here open from the button itself; the
+      // three other ways from its arrow.
       Future<void> add(String way) async {
-        await tester.tap(find.text('Add program'));
+        await tester.tap(find.byTooltip('More'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(way));
         await tester.pumpAndSettle();
       }
+
+      api.installed = [
+        {
+          'name': 'Discord',
+          'exe': 'Discord.exe',
+          'path': r'C:\Users\u\AppData\Local\Discord\app-1.0\Discord.exe',
+        },
+        {
+          'name': 'Telegram',
+          'exe': 'Telegram.exe',
+          'path': r'C:\Users\u\AppData\Roaming\Telegram Desktop\Telegram.exe',
+        },
+      ];
+      // The installed applications, found by name, executable or path, and
+      // added by a tap; a new installation comes with a refresh.
+      await tester.tap(find.text('Add program'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Applications installed on this computer. Refresh the list after installing one.',
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField).last, 'disc');
+      await tester.pumpAndSettle();
+      expect(find.text('Telegram'), findsNothing);
+      await tester.tap(find.text('Discord'));
+      await tester.pumpAndSettle();
+      expect(programs(), [
+        {'name': 'steam.exe', 'udp_only': true},
+        {
+          'name': 'Discord.exe',
+          'path': r'C:\Users\u\AppData\Local\Discord\app-1.0\Discord.exe',
+        },
+      ]);
+      // The one added is checked, and cannot be picked again.
+      final discord = tester.widget<ListTile>(
+        find.ancestor(
+          of: find.text('Discord'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      expect(discord.enabled, isFalse);
+      // Installed after the list was read: the refresh finds it.
+      api.installed.add({
+        'name': 'Zoom',
+        'exe': 'Zoom.exe',
+        'path': r'C:\Users\u\AppData\Roaming\Zoom\bin\Zoom.exe',
+      });
+      await tester.tap(find.byTooltip('Refresh the list'));
+      await tester.pumpAndSettle();
+      // The search still filters, so clear it to see the new one.
+      await tester.enterText(find.byType(TextField).last, '');
+      await tester.pumpAndSettle();
+      expect(find.text('Zoom'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
 
       // From the open dialog, by its file name, with its path to see.
       await add('Choose a file…');
       expect(pickedTitle, 'Add program / Programs');
       expect(programs(), [
         {'name': 'steam.exe', 'udp_only': true},
+        {
+          'name': 'Discord.exe',
+          'path': r'C:\Users\u\AppData\Local\Discord\app-1.0\Discord.exe',
+        },
         {'name': 'Game.exe', 'path': r'C:\Games\Spacewar\Game.exe'},
       ]);
       expect(find.text(r'C:\Games\Spacewar\Game.exe'), findsOneWidget);
       // The same one again is not added twice.
       await add('Choose a file…');
-      expect(programs(), hasLength(2));
+      expect(programs(), hasLength(3));
 
       // From the running programs, found with the search; the ones in the
       // list are marked and cannot be picked.
@@ -4900,9 +4976,9 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Add program'));
       await tester.pumpAndSettle();
       expect(programs().last, {'name': 'steam*'});
-      expect(programs(), hasLength(4));
+      expect(programs(), hasLength(5));
 
-      for (final _ in [0, 1, 2, 3]) {
+      for (final _ in [0, 1, 2, 3, 4]) {
         await tester.tap(find.byTooltip('Remove').first);
         await tester.pumpAndSettle();
       }
@@ -5111,6 +5187,13 @@ void main() {
     final tun = status('tun', 'on').tun!;
     expect(tun.installed, isTrue);
     expect(tun.serviceVersion, '1.2.3');
+    expect(tun.installedProgramsSupported, isFalse);
+    expect(
+      TunState.fromJson({
+        'installed_programs_supported': true,
+      }).installedProgramsSupported,
+      isTrue,
+    );
     expect(CoreStatus.fromJson({}).tun, isNull);
   });
 }

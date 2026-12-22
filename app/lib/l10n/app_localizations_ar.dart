@@ -1853,6 +1853,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addRunningProgram => 'من البرامج قيد التشغيل';
 
   @override
+  String get addInstalledProgram => 'من البرامج المثبَّتة…';
+
+  @override
+  String get installedProgramsHint =>
+      'التطبيقات المثبَّتة على هذا الحاسوب. حدِّث القائمة بعد تثبيت تطبيق.';
+
+  @override
+  String get installedProgramsEmpty => 'لم يُعثر على برامج مثبَّتة.';
+
+  @override
+  String get refreshInstalledPrograms => 'تحديث القائمة';
+
+  @override
   String get addProgramFile => 'اختيار ملف…';
 
   @override

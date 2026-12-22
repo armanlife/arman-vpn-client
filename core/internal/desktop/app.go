@@ -156,6 +156,9 @@ func RunApp(paths service.DataPaths, verbose bool) error {
 	if tunOK && listsPrograms {
 		d.RunningPrograms = runningPrograms
 	}
+	// The applications installed on the computer, for the TUN settings'
+	// choice of programs that skip the VPN (Windows only; nil elsewhere).
+	d.InstalledPrograms = installedPrograms
 	// The app's own updates (Windows, Linux, macOS): this core is in core/
 	// of the app's folder, or in the macOS bundle's Contents/MacOS. After
 	// an update, an older TUN service updates itself.

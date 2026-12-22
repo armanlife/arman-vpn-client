@@ -1838,6 +1838,20 @@ class AppLocalizationsBn extends AppLocalizations {
   String get addRunningProgram => 'চলমান প্রোগ্রাম থেকে';
 
   @override
+  String get addInstalledProgram => 'ইনস্টল করা প্রোগ্রাম থেকে…';
+
+  @override
+  String get installedProgramsHint =>
+      'এই কম্পিউটারে ইনস্টল করা অ্যাপ। নতুন প্রোগ্রাম ইনস্টল করার পরে তালিকা রিফ্রেশ করুন।';
+
+  @override
+  String get installedProgramsEmpty =>
+      'কোনো ইনস্টল করা প্রোগ্রাম পাওয়া যায়নি।';
+
+  @override
+  String get refreshInstalledPrograms => 'তালিকা রিফ্রেশ করুন';
+
+  @override
   String get addProgramFile => 'ফাইল বেছে নিন…';
 
   @override

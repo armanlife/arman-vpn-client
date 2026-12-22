@@ -1857,6 +1857,19 @@ class AppLocalizationsHu extends AppLocalizations {
   String get addRunningProgram => 'A futó programok közül';
 
   @override
+  String get addInstalledProgram => 'Telepített programokból…';
+
+  @override
+  String get installedProgramsHint =>
+      'A számítógépre telepített alkalmazások. Telepítés után frissítse a listát.';
+
+  @override
+  String get installedProgramsEmpty => 'Nem található telepített program.';
+
+  @override
+  String get refreshInstalledPrograms => 'Lista frissítése';
+
+  @override
   String get addProgramFile => 'Fájl kiválasztása…';
 
   @override
