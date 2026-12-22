@@ -1862,6 +1862,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get addRunningProgram => 'Parmi les programmes en cours';
 
   @override
+  String get addInstalledProgram => 'Depuis les programmes installés…';
+
+  @override
+  String get installedProgramsHint =>
+      'Applications installées sur cet ordinateur. Actualisez la liste après en avoir installé une.';
+
+  @override
+  String get installedProgramsEmpty =>
+      'Aucun programme installé n\'a été trouvé.';
+
+  @override
+  String get refreshInstalledPrograms => 'Actualiser la liste';
+
+  @override
   String get addProgramFile => 'Choisir un fichier…';
 
   @override

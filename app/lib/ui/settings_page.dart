@@ -231,6 +231,7 @@ List<(SettingsSection, String)> settingsIndex(AppLocalizations l) => [
   (SettingsSection.dns, l.dnsPreset),
   (SettingsSection.dns, l.sectionDns),
   (SettingsSection.advanced, l.addProgram),
+  (SettingsSection.advanced, l.addInstalledProgram),
   (SettingsSection.advanced, l.appPort),
   (SettingsSection.advanced, l.listSource),
   (SettingsSection.advanced, l.removeTunService),
@@ -1707,15 +1708,15 @@ class _SettingsPageState extends State<SettingsPage> {
 
   /// Adds a program by its file name (or a pattern with *), all its traffic
   /// skipping the VPN, with where it was chosen from; one already there
-  /// stays as it is.
-  Future<void> _addProgramNamed(String name, {String path = ''}) async {
+  /// stays as it is. Tells whether it was saved.
+  Future<bool> _addProgramNamed(String name, {String path = ''}) async {
     name = name.trim().split(RegExp(r'[/\\]')).last;
     final programs = _programs;
     if (name.isEmpty ||
         programs.any((p) => p.name.toLowerCase() == name.toLowerCase())) {
-      return;
+      return false;
     }
-    await _savePrograms([
+    return _savePrograms([
       ...programs,
       (name: name, udpOnly: false, path: path.trim()),
     ]);
@@ -1732,6 +1733,20 @@ class _SettingsPageState extends State<SettingsPage> {
       return;
     }
     if (path != null && mounted) await _addProgramNamed(path, path: path);
+  }
+
+  /// A program from the applications installed here, which the Windows
+  /// core lists from the Start menu; the dialog refreshes after installing
+  /// a new one.
+  Future<void> _addInstalledProgram() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _InstalledProgramsDialog(
+        load: () => _core.call((api) => api.installedPrograms()),
+        added: {for (final p in _programs) p.name.toLowerCase()},
+        onAdd: (p) => _addProgramNamed(p.exe, path: p.path),
+      ),
+    );
   }
 
   /// A program from the ones running now, which the core lists.
@@ -1799,6 +1814,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final s = widget.settings;
     final tun = _core.status?.tun;
     final programsHere = tun?.programsSupported ?? false;
+    final installedHere = tun?.installedProgramsSupported ?? false;
     final programs = _programs;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1865,35 +1881,69 @@ class _SettingsPageState extends State<SettingsPage> {
                               if (q.name != p.name) q,
                           ]),
                   ),
-                // Three ways: what runs now (the names the TUN sees), a
-                // file, or a name with *.
+                // Where the core lists them, the button opens the
+                // applications installed here (by the executables' names),
+                // and its arrow the other ways: what runs now (the names
+                // the TUN sees), a file, or a name with *. Elsewhere the
+                // button opens those three.
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: MenuAnchor(
-                    menuChildren: [
-                      MenuItemButton(
-                        leadingIcon: const Icon(Icons.apps_rounded),
-                        onPressed: _addRunningProgram,
-                        child: Text(l.addRunningProgram),
-                      ),
-                      MenuItemButton(
-                        leadingIcon: const Icon(Icons.folder_open_rounded),
-                        onPressed: _addProgramFile,
-                        child: Text(l.addProgramFile),
-                      ),
-                      MenuItemButton(
-                        leadingIcon: const Icon(Icons.edit_rounded),
-                        onPressed: _addProgramByName,
-                        child: Text(l.addProgramName),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (installedHere)
+                        TextButton.icon(
+                          onPressed: _saving ? null : _addInstalledProgram,
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: Text(l.addProgram),
+                        ),
+                      MenuAnchor(
+                        menuChildren: [
+                          MenuItemButton(
+                            leadingIcon: const Icon(Icons.apps_rounded),
+                            onPressed: _addRunningProgram,
+                            child: Text(l.addRunningProgram),
+                          ),
+                          MenuItemButton(
+                            leadingIcon: const Icon(
+                              Icons.folder_open_rounded,
+                            ),
+                            onPressed: _addProgramFile,
+                            child: Text(l.addProgramFile),
+                          ),
+                          MenuItemButton(
+                            leadingIcon: const Icon(Icons.edit_rounded),
+                            onPressed: _addProgramByName,
+                            child: Text(l.addProgramName),
+                          ),
+                        ],
+                        builder: (context, menu, _) => installedHere
+                            ? IconButton(
+                                tooltip: l.more,
+                                visualDensity: VisualDensity.compact,
+                                onPressed: _saving
+                                    ? null
+                                    : () => menu.isOpen
+                                    ? menu.close()
+                                    : menu.open(),
+                                icon: const Icon(
+                                  Icons.arrow_drop_down_rounded,
+                                ),
+                              )
+                            : TextButton.icon(
+                                onPressed: _saving
+                                    ? null
+                                    : () => menu.isOpen
+                                    ? menu.close()
+                                    : menu.open(),
+                                icon: const Icon(
+                                  Icons.add_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(l.addProgram),
+                              ),
                       ),
                     ],
-                    builder: (context, menu, _) => TextButton.icon(
-                      onPressed: _saving
-                          ? null
-                          : () => menu.isOpen ? menu.close() : menu.open(),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(l.addProgram),
-                    ),
                   ),
                 ),
               ],
@@ -2454,6 +2504,256 @@ class _RunningProgramsDialogState extends State<_RunningProgramsDialog> {
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(l.cancel),
+        ),
+      ],
+    );
+  }
+}
+
+/// The applications installed here, from the Windows core's Start menu
+/// list, to pick ones that skip the VPN by the file name the TUN sees,
+/// with a search and a refresh after installing a new one; the ones
+/// already chosen are marked.
+class _InstalledProgramsDialog extends StatefulWidget {
+  const _InstalledProgramsDialog({
+    required this.load,
+    required this.added,
+    required this.onAdd,
+  });
+
+  /// The applications, from the core.
+  final Future<List<InstalledProgram>> Function() load;
+
+  /// The chosen programs' names, in lower case.
+  final Set<String> added;
+
+  /// Adds one; false when it was already there or could not be saved.
+  final Future<bool> Function(InstalledProgram app) onAdd;
+
+  @override
+  State<_InstalledProgramsDialog> createState() =>
+      _InstalledProgramsDialogState();
+}
+
+class _InstalledProgramsDialogState extends State<_InstalledProgramsDialog> {
+  late final Set<String> _added = {...widget.added};
+  List<InstalledProgram>? _apps;
+  String? _error;
+  bool _loading = true;
+  bool _adding = false;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final apps = await widget.load();
+      if (!mounted) return;
+      setState(() {
+        _apps = apps;
+        _loading = false;
+      });
+    } on CoreUnavailable catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = describeProblem(AppLocalizations.of(context), e);
+      });
+    } on CoreApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  Future<void> _add(InstalledProgram app) async {
+    if (_adding || _added.contains(app.exe.toLowerCase())) return;
+    setState(() => _adding = true);
+    final saved = await widget.onAdd(app);
+    if (!mounted) return;
+    setState(() {
+      _adding = false;
+      if (saved) _added.add(app.exe.toLowerCase());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final error = _error;
+    final apps = _apps;
+    final q = _query.trim().toLowerCase();
+    final shown = apps == null
+        ? const <InstalledProgram>[]
+        : [
+            for (final a in apps)
+              if (q.isEmpty ||
+                  a.name.toLowerCase().contains(q) ||
+                  a.exe.toLowerCase().contains(q) ||
+                  a.path.toLowerCase().contains(q))
+                a,
+          ];
+    return AlertDialog(
+      title: Text(l.addInstalledProgram),
+      contentPadding: const EdgeInsets.only(top: 12),
+      content: SizedBox(
+        width: 560,
+        height: 460,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                l.installedProgramsHint,
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      autofocus: true,
+                      // Program names read left to right, from the left.
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.left,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        hintText: l.search,
+                      ),
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: l.refreshInstalledPrograms,
+                    onPressed: _loading || _adding ? null : _load,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              error,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.error,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: _load,
+                              child: Text(l.retry),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : apps == null || apps.isEmpty
+                  ? Center(
+                      child: Text(
+                        l.installedProgramsEmpty,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    )
+                  : shown.isEmpty
+                  ? Center(
+                      child: Text(
+                        l.settingsNoMatch,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    )
+                  // Names and paths read left to right, from the left, in
+                  // every language.
+                  : Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: ListView(
+                        children: [
+                          for (final a in shown)
+                            ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                              ),
+                              leading: SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: a.icon == null
+                                    ? Icon(
+                                        Icons.apps_rounded,
+                                        color: muted,
+                                      )
+                                    : Image.memory(
+                                        a.icon!,
+                                        width: 32,
+                                        height: 32,
+                                        fit: BoxFit.contain,
+                                        gaplessPlayback: true,
+                                        errorBuilder: (_, _, _) => Icon(
+                                          Icons.apps_rounded,
+                                          color: muted,
+                                        ),
+                                      ),
+                              ),
+                              title: Text(a.name),
+                              subtitle: Tooltip(
+                                message: '${a.exe}\n${a.path}',
+                                child: Text(
+                                  '${a.exe}  ·  ${a.path}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              enabled:
+                                  !_adding &&
+                                  !_added.contains(a.exe.toLowerCase()),
+                              trailing: _added.contains(a.exe.toLowerCase())
+                                  ? Icon(
+                                      Icons.check_rounded,
+                                      color: theme.colorScheme.primary,
+                                    )
+                                  : null,
+                              onTap: () => _add(a),
+                            ),
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.done),
         ),
       ],
     );

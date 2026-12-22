@@ -1842,6 +1842,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get addRunningProgram => 'Từ các chương trình đang chạy';
 
   @override
+  String get addInstalledProgram => 'Từ các ứng dụng đã cài đặt…';
+
+  @override
+  String get installedProgramsHint =>
+      'Ứng dụng đã cài đặt trên máy này. Làm mới danh sách sau khi cài đặt ứng dụng mới.';
+
+  @override
+  String get installedProgramsEmpty => 'Không tìm thấy ứng dụng đã cài đặt.';
+
+  @override
+  String get refreshInstalledPrograms => 'Làm mới danh sách';
+
+  @override
   String get addProgramFile => 'Chọn tệp…';
 
   @override

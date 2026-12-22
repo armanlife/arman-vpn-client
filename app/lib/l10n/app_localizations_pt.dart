@@ -1853,6 +1853,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get addRunningProgram => 'Dos programas em execução';
 
   @override
+  String get addInstalledProgram => 'Dos programas instalados…';
+
+  @override
+  String get installedProgramsHint =>
+      'Aplicações instaladas neste computador. Atualize a lista depois de instalar uma.';
+
+  @override
+  String get installedProgramsEmpty =>
+      'Não foram encontrados programas instalados.';
+
+  @override
+  String get refreshInstalledPrograms => 'Atualizar a lista';
+
+  @override
   String get addProgramFile => 'Escolher um arquivo…';
 
   @override

@@ -1845,6 +1845,19 @@ class AppLocalizationsAz extends AppLocalizations {
   String get addRunningProgram => 'İşləyən proqramlardan';
 
   @override
+  String get addInstalledProgram => 'Quraşdırılmış proqramlardan…';
+
+  @override
+  String get installedProgramsHint =>
+      'Bu kompüterdə quraşdırılmış proqramlar. Yeni proqram quraşdırdıqdan sonra siyahını yeniləyin.';
+
+  @override
+  String get installedProgramsEmpty => 'Quraşdırılmış proqram tapılmadı.';
+
+  @override
+  String get refreshInstalledPrograms => 'Siyahını yenilə';
+
+  @override
   String get addProgramFile => 'Fayl seç…';
 
   @override

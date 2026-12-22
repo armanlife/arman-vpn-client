@@ -3198,6 +3198,30 @@ abstract class AppLocalizations {
   /// **'From running programs'**
   String get addRunningProgram;
 
+  /// No description provided for @addInstalledProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'From installed programs…'**
+  String get addInstalledProgram;
+
+  /// No description provided for @installedProgramsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Applications installed on this computer. Refresh the list after installing one.'**
+  String get installedProgramsHint;
+
+  /// No description provided for @installedProgramsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No installed programs were found.'**
+  String get installedProgramsEmpty;
+
+  /// No description provided for @refreshInstalledPrograms.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh the list'**
+  String get refreshInstalledPrograms;
+
   /// No description provided for @addProgramFile.
   ///
   /// In en, this message translates to:

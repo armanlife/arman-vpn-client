@@ -1096,6 +1096,10 @@
   "@upstreamLoopBodyMac": {"description": "The same card on macOS, where no program can skip the TUN.", "placeholders": {"address": {"type": "String", "example": "127.0.0.1:10808"}}},
   "dontShowAgain": "Don't show again",
   "addRunningProgram": "From running programs",
+  "addInstalledProgram": "From installed programs…",
+  "installedProgramsHint": "Applications installed on this computer. Refresh the list after installing one.",
+  "installedProgramsEmpty": "No installed programs were found.",
+  "refreshInstalledPrograms": "Refresh the list",
   "@addRunningProgram": {
     "description": "TUN settings, Add program: the first of three ways (then a file, then a name)."
   },

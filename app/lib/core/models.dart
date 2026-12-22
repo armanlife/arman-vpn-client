@@ -2,6 +2,9 @@
 // are lenient: a missing or mistyped field becomes an empty value, so a
 // newer core never crashes the app.
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 part 'models_more.dart';
 
 String _str(Object? v) => v is String ? v : '';
@@ -11,6 +14,15 @@ int _int(Object? v) => v is num ? v.toInt() : 0;
 double _double(Object? v) => v is num ? v.toDouble() : 0;
 
 bool _bool(Object? v) => v == true;
+
+Uint8List? _bytes(Object? v) {
+  if (v is! String || v.isEmpty) return null;
+  try {
+    return base64Decode(v);
+  } on FormatException {
+    return null;
+  }
+}
 
 Map<String, Object?> _map(Object? v) =>
     v is Map<String, Object?> ? v : const {};
@@ -367,6 +379,9 @@ class TunState {
       serviceVersion = _str(j['service_version']),
       installed = _bool(j['installed']),
       programsSupported = _bool(j['programs_supported']),
+      installedProgramsSupported = _bool(
+        j['installed_programs_supported'],
+      ),
       refusedUdp = _str(j['refused_udp']),
       upstreamProgram = _str(j['upstream_program']),
       upstreamLoop = _str(j['upstream_loop']);
@@ -385,6 +400,10 @@ class TunState {
   /// Programs can skip the VPN here (the core's tun.programs: Windows and
   /// Linux).
   final bool programsSupported;
+
+  /// The applications installed on this computer can be listed, for the
+  /// TUN settings' choice (Windows only).
+  final bool installedProgramsSupported;
 
   /// The file name of the last program whose UDP (a call or a game) the
   /// running TUN refused, while it does not skip the VPN; "" for none.
@@ -413,6 +432,24 @@ class RunningProgram {
 
   final String name;
   final String path;
+}
+
+/// An application installed on this computer (GET /api/tun/installed): its
+/// name for people, its executable's file name, which the TUN settings
+/// take, and the executable's path.
+class InstalledProgram {
+  InstalledProgram.fromJson(Map<String, Object?> j)
+    : name = _str(j['name']),
+      exe = _str(j['exe']),
+      path = _str(j['path']),
+      icon = _bytes(j['icon']);
+
+  final String name;
+  final String exe;
+  final String path;
+
+  /// The executable's 32 pixel PNG, when the core could read one.
+  final Uint8List? icon;
 }
 
 /// TunState.code values.

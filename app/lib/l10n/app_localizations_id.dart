@@ -1842,6 +1842,20 @@ class AppLocalizationsId extends AppLocalizations {
   String get addRunningProgram => 'Dari program yang berjalan';
 
   @override
+  String get addInstalledProgram => 'Dari program yang terpasang…';
+
+  @override
+  String get installedProgramsHint =>
+      'Aplikasi yang terpasang di komputer ini. Segarkan daftar setelah memasang aplikasi.';
+
+  @override
+  String get installedProgramsEmpty =>
+      'Tidak ada program terpasang yang ditemukan.';
+
+  @override
+  String get refreshInstalledPrograms => 'Segarkan daftar';
+
+  @override
   String get addProgramFile => 'Pilih file…';
 
   @override
