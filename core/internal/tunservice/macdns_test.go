@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeDNSSetup answers like networksetup for Wi-Fi (the user's own DNS
@@ -154,5 +155,116 @@ func TestAFailedDNSSettingIsAnError(t *testing.T) {
 	}
 	if _, err := m.get("Nowhere"); err == nil {
 		t.Fatal("reading an unknown service succeeded")
+	}
+}
+
+func TestDNSRecheckSkipsNetworksetupWhileSystemConfigIsUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	prefs := filepath.Join(dir, "preferences.plist")
+	ifaces := filepath.Join(dir, "NetworkInterfaces.plist")
+	for _, p := range []string{prefs, ifaces} {
+		if err := os.WriteFile(p, []byte("v1"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	f, m := newFakeDNSSetup(t)
+	w := macDNSWatch{dns: m, files: []string{prefs, ifaces}}
+	if err := w.apply(); err != nil {
+		t.Fatal(err)
+	}
+	f.calls = nil
+	for i := 0; i < 3; i++ {
+		if err := w.recheck(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("recheck called networksetup while watched files were unchanged: %v", f.calls)
+	}
+
+	// Simulate macOS updating SystemConfiguration and changing Wi-Fi DNS.
+	tmp := prefs + ".tmp"
+	if err := os.WriteFile(tmp, []byte("v2-updated"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(tmp, future, future); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, prefs); err != nil {
+		t.Fatal(err)
+	}
+	f.dns["Wi-Fi"] = []string{"9.9.9.9"}
+
+	if err := w.recheck(); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.calls) == 0 {
+		t.Fatal("recheck skipped networksetup after watched file changed")
+	}
+	if !slices.Equal(f.dns["Wi-Fi"], []string{"198.18.0.2"}) {
+		t.Fatalf("Wi-Fi has %v while TUN runs", f.dns["Wi-Fi"])
+	}
+	f.calls = nil
+	if err := w.recheck(); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("recheck did not skip after clean re-apply: %v", f.calls)
+	}
+	if err := m.restore(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.dns["Wi-Fi"], []string{"9.9.9.9"}) {
+		t.Fatalf("restored Wi-Fi to %v; want [9.9.9.9]", f.dns["Wi-Fi"])
+	}
+
+	// A failed apply clears cached stats so the next tick retries even without
+	// another file change.
+	f2, m2 := newFakeDNSSetup(t)
+	w2 := macDNSWatch{dns: m2, files: []string{prefs, ifaces}}
+	if err := w2.apply(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(prefs, []byte("v3-changed-again"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future2 := future.Add(2 * time.Second)
+	if err := os.Chtimes(prefs, future2, future2); err != nil {
+		t.Fatal(err)
+	}
+	f2.dns["Ethernet"] = nil
+	f2.fail = "Ethernet"
+	if err := w2.recheck(); err == nil {
+		t.Fatal("expected recheck error when Ethernet failed")
+	}
+	f2.fail = ""
+	f2.calls = nil
+	if err := w2.recheck(); err != nil {
+		t.Fatal(err)
+	}
+	if len(f2.calls) == 0 {
+		t.Fatal("recheck did not retry after previous error")
+	}
+	f2.calls = nil
+	if err := w2.recheck(); err != nil {
+		t.Fatal(err)
+	}
+	if len(f2.calls) != 0 {
+		t.Fatalf("recheck did not cache stats after retry succeeded: %v", f2.calls)
+	}
+
+	// Missing watched files fall back to running apply.
+	wMissing := macDNSWatch{dns: m2, files: []string{filepath.Join(dir, "missing.plist")}}
+	if err := wMissing.apply(); err != nil {
+		t.Fatal(err)
+	}
+	f2.calls = nil
+	if err := wMissing.recheck(); err != nil {
+		t.Fatal(err)
+	}
+	if len(f2.calls) == 0 {
+		t.Fatal("expected fallback to apply when a watched file is missing")
 	}
 }

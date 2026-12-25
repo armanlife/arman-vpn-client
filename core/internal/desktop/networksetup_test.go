@@ -1,11 +1,15 @@
 package desktop
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/armanlife/arman-vpn-client/core/internal/config"
+	"github.com/armanlife/arman-vpn-client/core/internal/service"
 )
 
 // fakeNetworkSetup answers like networksetup for Wi-Fi (the user's own web
@@ -160,5 +164,134 @@ func TestNetworkSetupClear(t *testing.T) {
 	// The user's server stays filled in, only turned off.
 	if f.state["Wi-Fi"].Proxies["webproxy"].Server != "proxy.example" {
 		t.Fatal("clearing removed the user's server")
+	}
+}
+
+func useFakeMacSystemProxy(t *testing.T) (*fakeNetworkSetup, networkSetup) {
+	t.Helper()
+	f, n := newFakeNetworkSetup(t)
+	oldSup, oldSet, oldRestore, oldClear, oldTaken := sysProxySupported, sysProxySet, sysProxyRestore, sysProxyClear, sysProxyTaken
+	sysProxySupported = func() bool { return true }
+	sysProxySet = n.set
+	sysProxyRestore = n.restore
+	sysProxyClear = n.clear
+	sysProxyTaken = func(string) (bool, string) { return false, "" }
+	t.Cleanup(func() {
+		sysProxySupported, sysProxySet, sysProxyRestore, sysProxyClear, sysProxyTaken = oldSup, oldSet, oldRestore, oldClear, oldTaken
+	})
+	return f, n
+}
+
+func macTrayStatus(phase, mode string) *service.TrayStatus {
+	st := &service.TrayStatus{SystemProxy: mode}
+	st.State.Phase = phase
+	st.Proxy = &service.TrayProxy{Listen: "0.0.0.0:10810"}
+	return st
+}
+
+func TestSystemProxyDoesNotPollNetworkSetupInTunOrClearMode(t *testing.T) {
+	f, n := useFakeMacSystemProxy(t)
+	if err := n.set("127.0.0.1:10810"); err != nil {
+		t.Fatal(err)
+	}
+	f.calls = nil
+
+	var sync systemProxySync
+	sync.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	if got := f.state["Wi-Fi"].Proxies["webproxy"]; got != (macProxy{Enabled: true, Server: "proxy.example", Port: 3128}) {
+		t.Fatalf("leftover setting was not restored: %+v", got)
+	}
+	if len(f.calls) == 0 {
+		t.Fatal("expected initial leftover check to invoke networksetup")
+	}
+	f.calls = nil
+	for i := 0; i < 4; i++ {
+		sync.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("repeated tun updates polled networksetup: %v", f.calls)
+	}
+
+	// Switching from set back to tun restores once without double-checking.
+	sync.update(macTrayStatus(service.PhaseRunning, config.SystemProxySet))
+	if got := f.state["Wi-Fi"].Proxies["webproxy"]; got.Server != "127.0.0.1" || !sync.active() {
+		t.Fatalf("set mode did not configure proxy: %+v", got)
+	}
+	f.calls = nil
+	sync.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	if got := f.state["Wi-Fi"].Proxies["webproxy"]; got.Server != "proxy.example" || sync.active() {
+		t.Fatalf("switching back to tun did not restore proxy: %+v", got)
+	}
+	listCalls := 0
+	for _, c := range f.calls {
+		if c == "-listallnetworkservices" {
+			listCalls++
+		}
+	}
+	if listCalls != 1 {
+		t.Fatalf("expected 1 restore pass when leaving set mode, got %d (%v)", listCalls, f.calls)
+	}
+	f.calls = nil
+	for i := 0; i < 4; i++ {
+		sync.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("repeated tun updates after leaving set polled networksetup: %v", f.calls)
+	}
+
+	// Starting in clear checks once and keeps the user's pre-existing proxy.
+	var clearing systemProxySync
+	clearing.update(macTrayStatus(service.PhaseRunning, config.SystemProxyClear))
+	f.calls = nil
+	for i := 0; i < 4; i++ {
+		clearing.update(macTrayStatus(service.PhaseRunning, config.SystemProxyClear))
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("repeated clear updates polled networksetup: %v", f.calls)
+	}
+	if got := f.state["Wi-Fi"].Proxies["webproxy"]; got.Server != "proxy.example" {
+		t.Fatalf("clear mode replaced user's proxy: %+v", got)
+	}
+
+	// If initial restore fails, the next refresh retries until it succeeds.
+	if err := n.set("127.0.0.1:10810"); err != nil {
+		t.Fatal(err)
+	}
+	failOnce := true
+	realRestore := sysProxyRestore
+	sysProxyRestore = func(server string) error {
+		if failOnce {
+			failOnce = false
+			return errors.New("temporary failure")
+		}
+		return realRestore(server)
+	}
+	var retrying systemProxySync
+	retrying.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	if got := f.state["Wi-Fi"].Proxies["webproxy"]; got.Server != "127.0.0.1" {
+		t.Fatalf("failed restore still changed proxy: %+v", got)
+	}
+	retrying.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	if got := f.state["Wi-Fi"].Proxies["webproxy"]; got.Server != "proxy.example" {
+		t.Fatalf("retry did not restore proxy: %+v", got)
+	}
+	f.calls = nil
+	retrying.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	if len(f.calls) != 0 {
+		t.Fatalf("polled after successful retry: %v", f.calls)
+	}
+	sysProxyRestore = realRestore
+
+	// After the service goes unreachable, the next status checks once again.
+	sync.update(nil)
+	f.calls = nil
+	sync.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	if len(f.calls) == 0 {
+		t.Fatal("expected one leftover check after service reconnect")
+	}
+	f.calls = nil
+	sync.update(macTrayStatus(service.PhaseRunning, config.SystemProxyTun))
+	if len(f.calls) != 0 {
+		t.Fatalf("polled again after reconnect check: %v", f.calls)
 	}
 }
