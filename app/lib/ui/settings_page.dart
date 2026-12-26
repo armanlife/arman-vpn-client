@@ -1081,8 +1081,10 @@ class _SettingsPageState extends State<SettingsPage> {
   /// Mozilla. Off where this build has no engine.
   Widget _warp(AppLocalizations l) {
     final available = _core.status?.warpAvailable ?? false;
-    // network.warp_enabled, warp_always, and warp_only, as one choice.
-    final mode = _bool(['network', 'warp_only'])
+    const chain = '\u2066Firefox → WARP\u2069';
+    final mode = _bool(['network', 'warp_after_mozilla'])
+        ? 'after'
+        : _bool(['network', 'warp_only'])
         ? 'only'
         : !_bool(['network', 'warp_enabled'])
         ? 'off'
@@ -1098,7 +1100,10 @@ class _SettingsPageState extends State<SettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(l.warpHint, style: Theme.of(context).textTheme.bodyMedium),
+              Text(
+                mode == 'after' ? '${l.warpPath}: $chain' : l.warpHint,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
               const SizedBox(height: 8),
               _Choice<String>(
                 icon: Icons.tune_rounded,
@@ -1108,12 +1113,14 @@ class _SettingsPageState extends State<SettingsPage> {
                 options: [
                   ('auto', l.warpModeAuto, null),
                   ('always', l.warpModeAlways, null),
+                  ('after', chain, null),
                   ('only', l.warpModeOnly, null),
                   ('off', l.warpModeOff, null),
                 ],
                 hints: [
                   l.warpModeAutoHint,
                   l.warpModeAlwaysHint,
+                  '${l.warpNetwork} → $chain',
                   l.warpModeOnlyHint,
                   l.warpModeOffHint,
                 ],
@@ -1122,11 +1129,11 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         const SizedBox(height: 16),
-        _warpAdvanced(l, available),
+        if (mode != 'after') _warpAdvanced(l, available),
         // The test, the path it found, and the engine's log, under the
         // settings they try.
         const SizedBox(height: 16),
-        WarpDetails(core: _core),
+        if (mode != 'after') WarpDetails(core: _core),
       ],
     );
   }
@@ -1361,6 +1368,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ['network', 'warp_enabled']: mode != 'off',
       ['network', 'warp_always']: mode == 'always',
       ['network', 'warp_only']: mode == 'only',
+      ['network', 'warp_after_mozilla']: mode == 'after',
     });
   }
 

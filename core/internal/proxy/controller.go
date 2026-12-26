@@ -72,7 +72,22 @@ type ControllerConfig struct {
 	Fallback func() []Candidate
 }
 
+// Exit carries client connections after Mozilla. Install it before publishing the controller.
+type Exit interface {
+	OpenTunnel(string) (net.Conn, error)
+	OpenUDP(string, string) (UDPTunnel, error)
+	Close() error
+}
+
+// MozillaHop gives the exit engine a path that cannot recurse through itself.
+type MozillaHop struct{ Controller *Controller }
+
+func (m MozillaHop) OpenTunnel(authority string) (net.Conn, error) {
+	return m.Controller.openTunnel(authority, "")
+}
+
 type Controller struct {
+	Exit Exit
 	// OnSessionRebuilt, when set, runs after a failed upstream session was
 	// replaced by a new one.
 	OnSessionRebuilt func()
@@ -244,10 +259,13 @@ func NewController(cfg ControllerConfig) (*Controller, error) {
 }
 
 func (c *Controller) OpenTunnel(authority string) (net.Conn, error) {
-	return c.openTunnel(authority, "")
+	return c.OpenTunnelForClient(authority, "")
 }
 
 func (c *Controller) OpenTunnelForClient(authority, clientKey string) (net.Conn, error) {
+	if c.Exit != nil {
+		return c.Exit.OpenTunnel(authority)
+	}
 	return c.openTunnel(authority, clientKey)
 }
 
@@ -681,6 +699,9 @@ func (c *Controller) updateCurrentSessionToken(token string, expiresAt time.Time
 
 func (c *Controller) Close() error {
 	c.closeOnce.Do(func() {
+		if c.Exit != nil {
+			_ = c.Exit.Close()
+		}
 		if c.done != nil {
 			close(c.done)
 		}

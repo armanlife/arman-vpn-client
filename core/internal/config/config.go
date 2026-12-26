@@ -373,6 +373,8 @@ type Network struct {
 	// has not got through, and carries it when the direct one fails. Not
 	// with an upstream proxy, which takes precedence. On by default.
 	WarpEnabled bool `json:"warp_enabled"`
+	// WarpAfterMozilla carries WARP's MASQUE session through the selected Firefox server.
+	WarpAfterMozilla bool `json:"warp_after_mozilla,omitempty"`
 	// WarpOnly sends everything through WARP alone and never connects to
 	// Mozilla: for a time when Mozilla's service does not answer at all.
 	// The traffic then leaves where WARP does (usually the user's own
@@ -1183,6 +1185,9 @@ var WarpNoizes = []string{"off", "light", "firewall", "balanced", "gfw", "aggres
 
 // validateWarp checks the WARP engine's settings made by hand.
 func validateWarp(n Network) error {
+	if n.WarpAfterMozilla && (n.WarpOnly || n.WarpAlways) {
+		return errors.New("warp_after_mozilla conflicts with warp_only or warp_always")
+	}
 	if sni := strings.TrimSpace(n.WarpSNI); sni != "" && !HostName(sni) {
 		return fmt.Errorf("network.warp_sni: %q is not a host name such as chatgpt.com", n.WarpSNI)
 	}
