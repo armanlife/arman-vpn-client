@@ -207,7 +207,7 @@ func (d *Daemon) wake(e *proxyEngine, why wakeReason) error {
 	server, _ := e.selection()
 	var controller *proxy.Controller
 	var err error
-	if warpOnly(d.config().Network) {
+	if !e.cfg.Network.WarpAfterMozilla && warpOnly(d.config().Network) {
 		controller, err = d.connectWarpOnly(ctx, e)
 	} else {
 		controller, err = d.connectWithWarp(ctx, func() (*proxy.Controller, error) {
@@ -216,6 +216,22 @@ func (d *Daemon) wake(e *proxyEngine, why wakeReason) error {
 			}
 			return d.reconnectEngine(ctx, e)
 		})
+	}
+	if err == nil && e.cfg.Network.WarpAfterMozilla {
+		wait, cancel := context.WithCancel(ctx)
+		e.idle.mu.Lock()
+		if e.idle.stopped {
+			cancel()
+		}
+		e.exitCancel = cancel
+		e.idle.mu.Unlock()
+		err = startWarpExit(wait, controller)
+		cancel()
+		if err != nil {
+			_ = controller.Close()
+			controller = nil
+			err = &proxy.WarpError{Err: err}
+		}
 	}
 	if ctx.Err() != nil {
 		if controller != nil {

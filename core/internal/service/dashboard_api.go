@@ -262,7 +262,9 @@ func (d *Daemon) StatusView() (StatusView, error) {
 			StartedAt:       engine.startedAt,
 			LoginRequired:   cfg.Proxy.Username != "",
 		}
-		view.ExitMismatch = exitMismatch(engine.cfg.Proxy, selected, view.Exit)
+		if !engine.cfg.Network.WarpAfterMozilla {
+			view.ExitMismatch = exitMismatch(engine.cfg.Proxy, selected, view.Exit)
+		}
 		if at, code, err := engine.wakeFailure(); err != nil {
 			view.Proxy.WakeError, view.Proxy.WakeFailedAt = err.Error(), at
 			view.Proxy.WakeErrorCode = code

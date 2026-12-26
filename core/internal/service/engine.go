@@ -32,6 +32,8 @@ type proxyEngine struct {
 	// controller is the upstream: nil while the proxy sleeps.
 	// Use currentController or reserve, not the field.
 	controller *proxy.Controller
+	// Cancel a pending WARP handshake when a settings change stops this engine.
+	exitCancel context.CancelFunc
 	// cfg is the configuration the engine was started with.
 	cfg config.Config
 	// upstream is what a controller is built from when the proxy wakes.
@@ -461,6 +463,9 @@ func (e *proxyEngine) stop() {
 	_ = e.listener.Close()
 	e.idle.mu.Lock()
 	e.idle.stopped = true
+	if e.exitCancel != nil {
+		e.exitCancel()
+	}
 	c := e.controller
 	e.controller = nil
 	e.idle.mu.Unlock()
