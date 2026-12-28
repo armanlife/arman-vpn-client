@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -91,9 +92,18 @@ func parseRule(text string) (rule, error) {
 			if value == "" {
 				return rule{}, fmt.Errorf("%q: a value is needed", text)
 			}
-			if kind != ruleRegexp {
-				value = strings.ToLower(strings.TrimSuffix(value, "."))
+			if kind == ruleRegexp {
+				// Compile now, so Validate catches a broken expression when
+				// the settings are saved, not when the router is built.
+				if _, err := regexp.Compile(value); err != nil {
+					return rule{}, fmt.Errorf("%q: %w", text, err)
+				}
+				return rule{kind, value}, nil
 			}
+			if kind != ruleKeyword && strings.ContainsAny(value, " /") {
+				return rule{}, fmt.Errorf("%q: a name has no space or / in it", text)
+			}
+			value = strings.ToLower(strings.TrimSuffix(value, "."))
 			return rule{kind, value}, nil
 		}
 	}

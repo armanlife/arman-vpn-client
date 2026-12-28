@@ -174,6 +174,17 @@ func TestRouterRejectsBadRulesAndTags(t *testing.T) {
 	if err := Validate([]string{"geosite:"}); err == nil {
 		t.Error("a rule without a tag is invalid")
 	}
+	// Validate is what saving the settings runs, so a rule the router
+	// would refuse must be refused there too, not stored and then
+	// silently dropping the whole router.
+	for _, rule := range []string{"regexp:(", "domain:exa mple.com", "full:example.com/path"} {
+		if err := Validate([]string{rule}); err == nil {
+			t.Errorf("%q: expected an error", rule)
+		}
+	}
+	if err := Validate([]string{`regexp:^.*\.example\.com$`}); err != nil {
+		t.Errorf("a valid regexp: %v", err)
+	}
 }
 
 // A download replaces a list only with a complete, readable list.
