@@ -486,7 +486,7 @@ class _SignInDialogState extends State<_SignInDialog> {
             // number keyboard, and nothing else is taken. (The unblock
             // code has letters too.)
             keyboardType: numericCode ? TextInputType.number : null,
-            inputFormatters: numericCode ? const [_CodeDigits()] : null,
+            inputFormatters: numericCode ? const [AsciiDigitsFormatter()] : null,
             textDirection: s.step == SignInStep.needCaptcha
                 ? null
                 : TextDirection.ltr,
@@ -508,39 +508,6 @@ class _SignInDialogState extends State<_SignInDialog> {
           _ErrorBox(error),
         ],
       ],
-    );
-  }
-}
-
-/// Keeps the digits of a typed or pasted code and drops everything else
-/// (spaces, dashes, letters); Persian and Arabic-Indic digits, which a
-/// Persian or Arabic keyboard types, become 0-9.
-class _CodeDigits extends TextInputFormatter {
-  const _CodeDigits();
-
-  static String? _digit(int rune) {
-    if (rune >= 0x30 && rune <= 0x39) return String.fromCharCode(rune);
-    if (rune >= 0x6F0 && rune <= 0x6F9) return '${rune - 0x6F0}';
-    if (rune >= 0x660 && rune <= 0x669) return '${rune - 0x660}';
-    return null;
-  }
-
-  static String _digits(String text) =>
-      text.runes.map(_digit).whereType<String>().join();
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = _digits(newValue.text);
-    if (text == newValue.text) return newValue;
-    // The cursor stays after the same digits it followed.
-    final end = newValue.selection.end.clamp(0, newValue.text.length);
-    final cursor = _digits(newValue.text.substring(0, end)).length;
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: cursor),
     );
   }
 }
