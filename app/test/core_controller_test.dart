@@ -3,9 +3,13 @@ import 'package:arman_vpn/core/core_api.dart';
 import 'package:arman_vpn/core/core_controller.dart';
 import 'package:arman_vpn/core/models.dart';
 
-/// A core whose next [failNext] reads fail as if the connection dropped.
+/// A core whose next [failNext] reads fail as if the connection dropped,
+/// and whose next [errorNext] status reads and [accountErrors] accounts
+/// reads answer an error.
 class _FlakyApi implements CoreApi {
   int failNext = 0;
+  int errorNext = 0;
+  int accountErrors = 0;
 
   @override
   Future<CoreStatus> status() async {
@@ -13,13 +17,23 @@ class _FlakyApi implements CoreApi {
       failNext--;
       throw const CoreUnavailable(CoreProblem.notAnswering, 'connection reset');
     }
+    if (errorNext > 0) {
+      errorNext--;
+      throw const CoreApiException(500, 'stuck');
+    }
     return CoreStatus.fromJson({
       'state': {'phase': 'off', 'message': 'Proxy off'},
     });
   }
 
   @override
-  Future<AccountList> accounts() async => AccountList.fromJson({});
+  Future<AccountList> accounts() async {
+    if (accountErrors > 0) {
+      accountErrors--;
+      throw const CoreApiException(500, 'accounts');
+    }
+    return AccountList.fromJson({});
+  }
 
   @override
   void close() {}
@@ -186,6 +200,37 @@ void main() {
     expect(core.unavailable?.problem, CoreProblem.notAnswering);
     await core.refresh();
     expect(core.unavailable, isNull, reason: 'it answers again');
+    core.dispose();
+  });
+
+  test('a core that only answers errors does not keep its last status', () async {
+    final api = _FlakyApi();
+    final core = CoreController(
+      () async => api,
+      pollInterval: const Duration(hours: 1),
+    );
+    await core.refresh();
+    api.errorNext = 1;
+    await core.refresh();
+    expect(core.connected, isTrue, reason: 'one error is passing');
+    await core.refresh();
+    expect(core.connected, isTrue);
+
+    api.errorNext = 2;
+    await core.refresh();
+    await core.refresh();
+    expect(core.unavailable?.problem, CoreProblem.notAnswering);
+    expect(core.connected, isFalse);
+
+    await core.refresh();
+    expect(core.connected, isTrue, reason: 'it answers again');
+
+    // The accounts alone failing: the status is current all the same.
+    api.accountErrors = 3;
+    for (var i = 0; i < 3; i++) {
+      await core.refresh(accountsToo: true);
+    }
+    expect(core.connected, isTrue);
     core.dispose();
   });
 }

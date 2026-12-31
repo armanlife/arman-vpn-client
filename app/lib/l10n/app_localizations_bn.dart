@@ -1722,6 +1722,13 @@ class AppLocalizationsBn extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing =>
+      'TUN সার্ভিসের ফাইলটি পাওয়া যায়নি। অ্যাপটি আবার ইনস্টল করুন।';
+
+  @override
+  String get tunUnavailable => 'এখানে TUN মোড পাওয়া যায় না।';
+
+  @override
   String get tunStarting => 'TUN মোড চালু হচ্ছে…';
 
   @override

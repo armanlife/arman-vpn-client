@@ -1737,6 +1737,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing => 'ملف خدمة TUN مفقود. أعد تثبيت التطبيق.';
+
+  @override
+  String get tunUnavailable => 'وضع TUN غير متاح هنا.';
+
+  @override
   String get tunStarting => 'جارٍ تشغيل وضع TUN…';
 
   @override

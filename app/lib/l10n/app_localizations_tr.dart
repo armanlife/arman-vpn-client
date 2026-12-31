@@ -1725,6 +1725,13 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing =>
+      'TUN hizmetinin dosyası bulunamadı. Uygulamayı yeniden yükleyin.';
+
+  @override
+  String get tunUnavailable => 'TUN modu burada kullanılamıyor.';
+
+  @override
   String get tunStarting => 'TUN modu açılıyor…';
 
   @override

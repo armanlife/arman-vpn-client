@@ -1655,6 +1655,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing => '找不到 TUN 服务的文件。请重新安装应用。';
+
+  @override
+  String get tunUnavailable => '此处无法使用 TUN 模式。';
+
+  @override
   String get tunStarting => '正在开启 TUN 模式…';
 
   @override
@@ -3689,6 +3695,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String tunInstallFailed(String error) {
     return '無法安裝 TUN 服務：$error';
   }
+
+  @override
+  String get tunServiceFileMissing => '找不到 TUN 服務的檔案。請重新安裝應用程式。';
+
+  @override
+  String get tunUnavailable => '此處無法使用 TUN 模式。';
 
   @override
   String get tunStarting => '正在開啟 TUN 模式…';

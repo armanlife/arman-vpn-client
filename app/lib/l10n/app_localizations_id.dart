@@ -1725,6 +1725,13 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing =>
+      'Berkas layanan TUN tidak ditemukan. Pasang ulang aplikasi.';
+
+  @override
+  String get tunUnavailable => 'Mode TUN tidak tersedia di sini.';
+
+  @override
   String get tunStarting => 'Menyalakan mode TUN…';
 
   @override

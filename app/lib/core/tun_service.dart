@@ -16,10 +16,22 @@ class TunServiceCancelled extends TunServiceResult {
 }
 
 class TunServiceFailed extends TunServiceResult {
-  const TunServiceFailed(this.error);
+  const TunServiceFailed(this.error, {this.problem});
 
   /// Why, in the program's English.
   final String error;
+
+  /// A failure the app found itself, which it words in the user's language.
+  final TunServiceProblem? problem;
+}
+
+enum TunServiceProblem {
+  /// The service's program is not beside the core (an antivirus program may
+  /// have removed it).
+  missing,
+
+  /// This core has no TUN service.
+  unavailable,
 }
 
 /// The TUN mode's service (core/cmd/arman-vpn-tun), beside the core: its
@@ -50,7 +62,10 @@ class TunService {
   /// the reason on the standard error (core/cmd/arman-vpn-tun).
   Future<TunServiceResult> _run(String command, String? prompt) async {
     if (!File(executable).existsSync()) {
-      return TunServiceFailed('$executable is missing');
+      return TunServiceFailed(
+        '$executable is missing',
+        problem: TunServiceProblem.missing,
+      );
     }
     try {
       final r = await Process.run(

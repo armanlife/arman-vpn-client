@@ -1738,6 +1738,13 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing =>
+      'Hiányzik a TUN-szolgáltatás fájlja. Telepítse újra az alkalmazást.';
+
+  @override
+  String get tunUnavailable => 'A TUN mód itt nem érhető el.';
+
+  @override
   String get tunStarting => 'A TUN mód indul…';
 
   @override

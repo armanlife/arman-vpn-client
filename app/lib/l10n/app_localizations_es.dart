@@ -1738,6 +1738,13 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing =>
+      'Falta el archivo del servicio TUN. Vuelve a instalar la aplicación.';
+
+  @override
+  String get tunUnavailable => 'El modo TUN no está disponible aquí.';
+
+  @override
   String get tunStarting => 'Iniciando el modo TUN…';
 
   @override

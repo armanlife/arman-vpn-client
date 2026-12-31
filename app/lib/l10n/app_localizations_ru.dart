@@ -1739,6 +1739,13 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing =>
+      'Файл службы TUN не найден. Установите приложение заново.';
+
+  @override
+  String get tunUnavailable => 'Режим TUN здесь недоступен.';
+
+  @override
   String get tunStarting => 'Включение режима TUN…';
 
   @override

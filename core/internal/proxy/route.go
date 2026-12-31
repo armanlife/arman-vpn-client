@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -300,8 +301,39 @@ func (o *RoutedOpener) openPush(authority, clientKey string) (conn net.Conn, ok 
 	return countRouted(conn, &o.meter.directUp, &o.meter.directDown, RouteDirect), true
 }
 
+// errInvalidTarget: a client asked for a target that is no host and port.
+var errInvalidTarget = errors.New("not a valid host and port")
+
+// validTarget reports whether authority is an IP address or a name, and a
+// port. The name is the client's own bytes, and an HTTP/1.1 upstream writes
+// it into its request (h1ProxySession.connect), where a line break would
+// add lines. A name has letters, digits, '-', '.', and '_', which real
+// names use (my_bucket.s3.amazonaws.com); clients send others in their
+// ASCII form (xn--).
+func validTarget(authority string) bool {
+	host, port, err := net.SplitHostPort(authority)
+	if err != nil || host == "" {
+		return false
+	}
+	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+		return false
+	}
+	if _, err := netip.ParseAddr(host); err == nil {
+		return true
+	}
+	for _, c := range []byte(host) {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && c != '-' && c != '.' && c != '_' {
+			return false
+		}
+	}
+	return true
+}
+
 // OpenTunnelForClient keeps the client affinity of the upstream pool.
 func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Conn, error) {
+	if !validTarget(authority) {
+		return nil, errInvalidTarget
+	}
 	// A rule of the Proxy list keeps a connection on Mozilla: Google's
 	// push server too, which otherwise goes directly first.
 	pinned := false

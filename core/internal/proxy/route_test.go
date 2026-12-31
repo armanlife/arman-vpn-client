@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
 	"net/netip"
 	"slices"
 	"sync"
@@ -398,4 +399,33 @@ func (o *pipeRecorder) targets() []string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return slices.Clone(o.opened)
+}
+
+// A client's target reaches the upstream only as a host and port: a line
+// break in the name would add lines to an HTTP/1.1 upstream's request.
+func TestInvalidTargetsAreRefused(t *testing.T) {
+	t.Parallel()
+
+	for _, target := range []string{
+		"example.com:443", "a-b.example.co.uk:80", "example.com.:443", "localhost:10810",
+		"my_bucket.s3.amazonaws.com:443", "xn--mgba3a4f16a.example:443",
+		"127.0.0.1:10810", "[::1]:443", "[fe80::1%eth0]:443", "127.0.0.3:65535",
+	} {
+		if !validTarget(target) {
+			t.Errorf("%q is refused", target)
+		}
+	}
+	opener := &RoutedOpener{}
+	for _, target := range []string{
+		"", "example.com", ":443", "example.com:0", "example.com:70000", "example.com:https",
+		"exa mple.com:443", "[x HTTP/1.1\r\nX-Injected: yes]:443", "x\r\ny:443", "x\x00y:443",
+		"user@example.com:443", "example.com/path:443",
+	} {
+		if _, err := opener.OpenTunnelForClient(target, ""); !errors.Is(err, errInvalidTarget) {
+			t.Errorf("%q: %v", target, err)
+		}
+	}
+	if got := httpStatusFor(errInvalidTarget); got != http.StatusBadRequest {
+		t.Errorf("HTTP status %d", got)
+	}
 }

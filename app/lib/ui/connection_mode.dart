@@ -35,6 +35,17 @@ String connectionModeShown(CoreStatus status) => switch (status.systemProxy) {
   _ => 'clear',
 };
 
+/// What a problem the app found itself says; null for the service's own
+/// words.
+String? tunServiceProblemText(
+  AppLocalizations l,
+  TunServiceProblem? problem,
+) => switch (problem) {
+  TunServiceProblem.missing => l.tunServiceFileMissing,
+  TunServiceProblem.unavailable => l.tunUnavailable,
+  null => null,
+};
+
 /// Installs the TUN service, with the system's administrator prompt;
 /// false, after telling the user, when it was declined or failed.
 Future<bool> installTunService(
@@ -49,8 +60,11 @@ Future<bool> installTunService(
       return true;
     case TunServiceCancelled():
       showError(context, l.tunInstallCancelled);
-    case TunServiceFailed(:final error):
-      showError(context, l.tunInstallFailed(error));
+    case TunServiceFailed(:final error, :final problem):
+      showError(
+        context,
+        tunServiceProblemText(l, problem) ?? l.tunInstallFailed(error),
+      );
   }
   return false;
 }

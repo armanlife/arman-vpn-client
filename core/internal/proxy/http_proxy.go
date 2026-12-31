@@ -187,6 +187,8 @@ func httpStatusFor(err error) int {
 	switch {
 	case errors.Is(err, ErrBlockedByRule):
 		return http.StatusForbidden
+	case errors.Is(err, errInvalidTarget):
+		return http.StatusBadRequest
 	case errors.Is(err, ErrNoUsableSession):
 		return http.StatusServiceUnavailable
 	case errors.As(err, &connectErr) && connectErr.statusCode == http.StatusBadGateway:
@@ -200,6 +202,8 @@ func httpErrorText(target string, err error) string {
 	case portRefused(target, err):
 		_, port, _ := net.SplitHostPort(target)
 		return fmt.Sprintf("Mozilla's proxy does not connect to port %s; it connects to ports %s only.", port, UpstreamPortsText)
+	case errors.Is(err, errInvalidTarget):
+		return "The address is not a valid host and port."
 	case errors.Is(err, ErrThisMachine):
 		return "The proxy does not connect to this computer itself."
 	case errors.Is(err, ErrBlockedByRule):

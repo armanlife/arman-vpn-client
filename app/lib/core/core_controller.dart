@@ -117,11 +117,13 @@ class CoreController extends ChangeNotifier {
   Future<void> refresh({bool accountsToo = false}) async {
     if (_polling || _disposed) return;
     _polling = true;
+    var statusRead = false;
     try {
       final api = _api ??= await _connect();
       // Flags the app does not carry come from this core.
       RemoteFlags.use(api);
       final next = await api.status();
+      statusRead = true;
       final readAccounts = accountsToo || accounts == null || _tick % 3 == 0;
       _tick++;
       status = next;
@@ -151,9 +153,17 @@ class CoreController extends ChangeNotifier {
       }
     } on CoreApiException catch (e) {
       // 401/403: the token changed (another core took the address); find
-      // the core again. Other errors are passing.
+      // the core again. A status that cannot be read twice in a row is not
+      // shown as the current one; one error, and errors of the accounts
+      // beside a status, are passing.
       if (e.statusCode == 401 || e.statusCode == 403) {
         _lost(CoreUnavailable(CoreProblem.refused, e.message));
+      } else if (!statusRead) {
+        if (unavailable == null && status != null && _failures == 0) {
+          _failures++;
+        } else {
+          _lost(CoreUnavailable(CoreProblem.notAnswering, e.message));
+        }
       }
     } finally {
       _polling = false;
@@ -221,7 +231,10 @@ class CoreController extends ChangeNotifier {
     required bool installing,
   }) async {
     if (tunService == null) {
-      return const TunServiceFailed('the TUN mode is not available here');
+      return const TunServiceFailed(
+        'the TUN mode is not available here',
+        problem: TunServiceProblem.unavailable,
+      );
     }
     if (installing) {
       installingTun = true;

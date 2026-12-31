@@ -2994,6 +2994,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t install the TUN service: {error}'**
   String tunInstallFailed(String error);
 
+  /// No description provided for @tunServiceFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The TUN service\'s file is missing. Install the app again.'**
+  String get tunServiceFileMissing;
+
+  /// No description provided for @tunUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'TUN mode isn\'t available here.'**
+  String get tunUnavailable;
+
   /// No description provided for @tunStarting.
   ///
   /// In en, this message translates to:

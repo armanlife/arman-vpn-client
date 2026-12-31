@@ -1032,6 +1032,8 @@
       }
     }
   },
+  "tunServiceFileMissing": "The TUN service's file is missing. Install the app again.",
+  "tunUnavailable": "TUN mode isn't available here.",
   "tunStarting": "Starting TUN mode…",
   "tunFailed": "TUN mode couldn't start. Trying again…",
   "tunLost": "TUN mode stopped unexpectedly. Trying again…",

@@ -1712,6 +1712,13 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing =>
+      'فایل سرویس TUN پیدا نشد. برنامه را دوباره نصب کنید.';
+
+  @override
+  String get tunUnavailable => 'حالت TUN اینجا در دسترس نیست.';
+
+  @override
   String get tunStarting => 'در حال روشن کردن حالت TUN…';
 
   @override

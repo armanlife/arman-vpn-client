@@ -1725,6 +1725,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get tunServiceFileMissing =>
+      'Không tìm thấy tệp của dịch vụ TUN. Hãy cài đặt lại ứng dụng.';
+
+  @override
+  String get tunUnavailable => 'Chế độ TUN không khả dụng ở đây.';
+
+  @override
   String get tunStarting => 'Đang bật chế độ TUN…';
 
   @override
