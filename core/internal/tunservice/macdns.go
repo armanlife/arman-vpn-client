@@ -66,6 +66,10 @@ func (m macDNS) get(service string) ([]string, error) {
 		if line == "" {
 			continue
 		}
+		// networksetup notes a disabled service before its DNS servers.
+		if line == fmt.Sprintf("(Please note: %s is currently disabled)", service) {
+			continue
+		}
 		// "There aren't any DNS Servers set on Wi-Fi."
 		if strings.Contains(line, "aren't any DNS Servers") {
 			return nil, nil
