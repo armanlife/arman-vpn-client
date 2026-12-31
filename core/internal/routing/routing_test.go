@@ -226,9 +226,9 @@ func TestDownloadKeepsOldListOnFailure(t *testing.T) {
 }
 
 // Each region has its usual list set: Loyalsoldier's for China,
-// Chocolate4U's for the others (Iran's rules need its geosite:ir).
+// FDeghy's for the others (Iran's rules need its geosite:ir).
 func TestRegionSources(t *testing.T) {
-	for region, want := range map[string]string{RegionIran: "chocolate4u", RegionChina: "loyalsoldier", RegionRussia: "chocolate4u", RegionTurkey: "chocolate4u", NoRegion: "chocolate4u"} {
+	for region, want := range map[string]string{RegionIran: "fdeghy", RegionChina: "loyalsoldier", RegionRussia: "fdeghy", RegionTurkey: "fdeghy", NoRegion: "fdeghy"} {
 		if got := RegionSource(region).ID; got != want {
 			t.Errorf("%q: %s, want %s", region, got, want)
 		}

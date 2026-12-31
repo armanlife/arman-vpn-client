@@ -2764,11 +2764,11 @@ void main() {
       }
       ..routingExtra = {
         'region': 'ir',
-        'source': 'chocolate4u',
+        'source': 'fdeghy',
         'sources': [
           {
-            'id': 'chocolate4u',
-            'name': 'Chocolate4U',
+            'id': 'fdeghy',
+            'name': 'FDeghy',
             'geosite_url': 'https://lists.example/choc/geosite.dat',
             'geoip_url': 'https://lists.example/choc/geoip.dat',
           },
@@ -2809,7 +2809,7 @@ void main() {
     // Cancelled: nothing changes.
     await pick();
     expect(find.text('These lists are incomplete for Iran'), findsOneWidget);
-    expect(find.textContaining('Chocolate4U'), findsWidgets);
+    expect(find.textContaining('FDeghy'), findsWidgets);
     expect(find.textContaining('is better.'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();

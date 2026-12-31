@@ -24,7 +24,7 @@ const (
 const privateRule = "geoip:private"
 
 // regionRules are the preset Direct rules of each region. The default lists
-// (Chocolate4U/Iran-v2ray-rules) carry every tag named here; a region
+// (FDeghy/Iran-v2ray-rules) carry every tag named here; a region
 // without a geosite tag in them uses its country-code top-level domain.
 var regionRules = map[string][]string{
 	RegionIran:        {"geosite:ir", "ext:" + IranFile + ":ir", "geoip:ir"},
