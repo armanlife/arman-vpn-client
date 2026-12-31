@@ -234,7 +234,10 @@ func (u *udpUpstream) close() {
 // OpenUDP opens a tunnel for UDP to authority (host:port) through the
 // current server, with the current pass; a pass the proxy refuses is
 // replaced as for a TCP tunnel.
-func (c *Controller) OpenUDP(authority, _ string) (UDPTunnel, error) {
+func (c *Controller) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
+	if c.Exit != nil {
+		return c.Exit.OpenUDP(authority, clientKey)
+	}
 	host, port, err := net.SplitHostPort(authority)
 	if err != nil {
 		return nil, err

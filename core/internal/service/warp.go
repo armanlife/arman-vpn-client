@@ -78,7 +78,7 @@ func init() {
 
 // warpWanted reports whether WARP may carry the connections now.
 func warpWanted(n config.Network) bool {
-	return n.WarpEnabled && n.UpstreamProxyInUse() == "" && warp.Available()
+	return !n.WarpAfterMozilla && n.WarpEnabled && n.UpstreamProxyInUse() == "" && warp.Available()
 }
 
 // warpAlways reports whether Mozilla is reached through WARP from the
@@ -88,12 +88,15 @@ func warpAlways(n config.Network) bool { return n.WarpAlways && warpWanted(n) }
 // warpOnly reports whether everything goes through WARP alone, never
 // Mozilla (network.warp_only, or WARP chosen for now: warpChosen).
 func warpOnly(n config.Network) bool {
-	return (n.WarpOnly || warpChosen.Load()) && warp.Available()
+	return !n.WarpAfterMozilla && (n.WarpOnly || warpChosen.Load()) && warp.Available()
 }
 
 // chooseWarp chooses WARP for now (warpChosen), or leaves it, and connects
 // again on the choice when it changed.
 func (d *Daemon) chooseWarp(on bool) error {
+	if on && d.config().Network.WarpAfterMozilla {
+		return errors.New("select a Firefox location or disable Firefox → WARP in settings")
+	}
 	if on && !warp.Available() {
 		return errors.New("the WARP engine is not part of this build")
 	}
@@ -439,7 +442,7 @@ func warpStatus(n config.Network) WarpStatus {
 	return WarpStatus{
 		Available: warp.Available(),
 		Only:      warpOnly(n),
-		Chosen:    warpChosen.Load() && warp.Available(),
+		Chosen:    !n.WarpAfterMozilla && warpChosen.Load() && warp.Available(),
 		On:        n.WarpEnabled,
 		Active:    warpActive.Load(),
 		Ready:     warp.Default.Ready(),
@@ -468,6 +471,7 @@ func warpOptions(n config.Network) warp.Options {
 // warpTestResult is POST /api/warp/test's answer: whether a request went
 // through WARP, how long it took, and where Cloudflare saw it come from.
 type warpTestResult struct {
+	verified bool
 	OK       bool   `json:"ok"`
 	MS       int64  `json:"ms,omitempty"`
 	IP       string `json:"ip,omitempty"`
@@ -481,6 +485,19 @@ type warpTestResult struct {
 // the test when it does not run, and stopping it again afterwards when it
 // is not carrying the connections.
 func (s *dashboardServer) handleWarpTest(w http.ResponseWriter, r *http.Request) {
+	if s.d.config().Network.WarpAfterMozilla {
+		e := s.d.currentEngine()
+		if e != nil {
+			if c := e.currentController(); c != nil {
+				if exit, ok := c.Exit.(*warpExit); ok {
+					writeJSON(w, http.StatusOK, testWarp(r.Context(), exit.engine.Address()))
+					return
+				}
+			}
+		}
+		writeJSON(w, http.StatusOK, warpTestResult{Error: "Firefox → WARP is not connected"})
+		return
+	}
 	if !warp.Available() {
 		writeError(w, http.StatusConflict, "the WARP engine is not part of this build")
 		return
@@ -573,6 +590,8 @@ func traceThrough(ctx context.Context, dial func(ctx context.Context, network, a
 			continue
 		}
 		switch key {
+		case "warp":
+			out.verified = value == "on" || value == "plus"
 		case "ip":
 			out.IP = value
 		case "colo":

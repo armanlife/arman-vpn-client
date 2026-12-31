@@ -42,6 +42,8 @@ For **Android, Windows, macOS, and Linux**; completely free, with no ads.
 
 ⚡ Fast, stable connections over HTTP/1.1, HTTP/2, and HTTP/3
 
+**Firefox → WARP (optional):** In Settings → WARP, choose **Firefox → WARP** and select a Firefox country. On builds with Aether, the selected Mozilla server carries the Cloudflare MASQUE connection over HTTP/2. Sites reached through the proxy see the WARP exit, which can be in a different country. The core checks Cloudflare’s trace before accepting traffic. If WARP fails, proxied requests fail; existing direct routing exceptions still apply. This mode uses automatic gateway selection and a separate WARP identity. It does not guarantee IP reputation.
+
 🦊 Looks like Firefox: connections to Mozilla start with Firefox's own TLS fingerprint (uTLS)
 
 🔀 Smart routing (split tunneling): choose the sites and apps that skip the VPN

@@ -63,7 +63,7 @@ func (d *Daemon) Connect() { d.connect(nil) }
 func (d *Daemon) connect(stale *proxyEngine) {
 	window := connectWindow
 	switch n := d.config().Network; {
-	case warpOnly(n), warpAlways(n):
+	case warpOnly(n), warpAlways(n), n.WarpAfterMozilla:
 		window = connectWindowWarpOnly
 	case warpWanted(n):
 		window = connectWindowWarp

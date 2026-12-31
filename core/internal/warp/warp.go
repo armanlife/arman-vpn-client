@@ -129,6 +129,8 @@ type Engine struct {
 // warp_ip, warp_endpoint, warp_way, warp_scan, warp_mtu,
 // warp_fingerprint); empty ones are automatic.
 type Options struct {
+	// Upstream is a private SOCKS URL. Never include it in String or logs.
+	Upstream string
 	// SNI is the server name of the TLS handshake in every way.
 	SNI string
 	// IP is the addresses a search tries: "v4", "v6", or "both".
@@ -248,6 +250,9 @@ func (o Options) apply(ways []evasion.Tunnel) []evasion.Tunnel {
 // AETHER_IP, AETHER_PEER).
 func (o Options) env() []string {
 	var env []string
+	if o.Upstream != "" {
+		env = append(env, "AETHER_UPSTREAM="+o.Upstream)
+	}
 	if o.SNI != "" {
 		env = append(env, "AETHER_MASQUE_SNI="+o.SNI)
 	}
@@ -427,6 +432,10 @@ func (e *Engine) StartWith(dir, network, first string) (string, error) {
 	e.ready.Store(false)
 	opts := e.options()
 	ways := opts.apply(evasion.Tunnels())
+	if opts.Upstream != "" {
+		// Avoid local gateway/SNI probes: only the upstream sees the gateway.
+		ways = []evasion.Tunnel{{Name: "plain"}}
+	}
 	start := wayIndex(ways, first)
 	e.ways.Store(&ways)
 	e.way.Store(int32(start))
@@ -687,7 +696,7 @@ func (e *Engine) follow(r io.Reader, markReady, noGateway, cutShort func()) {
 			} else {
 				logx.Info("WARP: ready %s", msg)
 			}
-			if f := onReady.Load(); f != nil && *f != nil {
+			if f := onReady.Load(); e == Default && f != nil && *f != nil {
 				go (*f)()
 			}
 		case strings.Contains(msg, noGatewayLine):
