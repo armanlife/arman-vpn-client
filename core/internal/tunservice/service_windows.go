@@ -59,6 +59,10 @@ func RunService() error {
 	logx.EnableFile(filepath.Join(dir, "logs"), false)
 	// Left by the update that started this executable.
 	_ = os.Remove(filepath.Join(dir, oldExeName))
+	// Left if an earlier session ended abruptly without rebooting.
+	if err := restoreFilters(); err != nil {
+		logx.Warn("removing a stale NRPT rule failed err=%s", logx.Err(err))
+	}
 	return svc.Run(tunapi.ServiceName, &serviceHandler{self: self})
 }
 
@@ -87,6 +91,9 @@ func (h *serviceHandler) Execute(_ []string, requests <-chan svc.ChangeRequest, 
 		case <-served:
 		case <-time.After(10 * time.Second):
 			logx.Warn("the TUN service did not stop in time")
+		}
+		if err := restoreFilters(); err != nil {
+			logx.Warn("removing the NRPT rule during shutdown failed err=%s", logx.Err(err))
 		}
 	}
 	for {
@@ -261,6 +268,9 @@ func Uninstall() error {
 		if stopErr != nil {
 			return stopErr
 		}
+	}
+	if err := restoreFilters(); err != nil {
+		logx.Warn("removing the NRPT rule during uninstall failed err=%s", logx.Err(err))
 	}
 	dir, err := InstallDir()
 	if err != nil {
