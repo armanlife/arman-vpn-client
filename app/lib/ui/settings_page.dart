@@ -870,6 +870,7 @@ class _SettingsPageState extends State<SettingsPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: _TextSetting(
+                  numeric: true,
                   label: l.tunMtu,
                   hint: l.tunMtuHint,
                   // Unset, the field shows this device's own MTU: the
@@ -1305,6 +1306,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 16),
           _TextSetting(
             group: _warpFields,
+            numeric: true,
             label: l.warpMtu,
             placeholder: '1280',
             value: mtu == 0 ? '' : '$mtu',
@@ -2566,6 +2568,7 @@ class _TextSetting extends StatefulWidget {
     required this.onSave,
     this.hint,
     this.multiline = false,
+    this.numeric = false,
     this.validator,
     this.testLabel,
     this.onTest,
@@ -2602,6 +2605,10 @@ class _TextSetting extends StatefulWidget {
   final String? inUseLabel;
   final String? hint;
   final bool multiline;
+
+  /// A number (an MTU): digits only, Persian and Arabic-Indic ones
+  /// typed as 0-9, so the value the validators parse is what was typed.
+  final bool numeric;
   final String? Function(String value)? validator;
   final String? testLabel;
   final Future<void> Function(String value)? onTest;
@@ -2666,6 +2673,10 @@ class _TextSettingState extends State<_TextSetting> {
       minLines: widget.multiline ? 3 : 1,
       maxLines: widget.multiline ? 8 : 1,
       textDirection: TextDirection.ltr,
+      keyboardType: widget.numeric ? TextInputType.number : null,
+      inputFormatters: widget.numeric
+          ? const [AsciiDigitsFormatter()]
+          : null,
       style: widget.multiline
           ? const TextStyle(fontFamily: 'Consolas', fontSize: 13)
           : null,
@@ -3246,7 +3257,7 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
                     textDirection: TextDirection.ltr,
                     textAlign: TextAlign.left,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    inputFormatters: const [AsciiDigitsFormatter()],
                     decoration: InputDecoration(
                       labelText: l.upstreamProxyPort,
                       hintText: '1080',

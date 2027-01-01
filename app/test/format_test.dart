@@ -19,6 +19,25 @@ void main() {
     expect(persianDigits('1405/7/22'), '۱۴۰۵/۷/۲۲');
   });
 
+  test('reads Persian and Arabic-Indic digits as ASCII', () {
+    // A Persian keyboard types ۱۵۰۰ for an MTU and ۱۰۸۱۰ for a port;
+    // the numeric fields must take them, not drop or refuse them.
+    expect(asciiDigits('۱۵۰۰'), '1500');
+    expect(asciiDigits('١٠٨١٠'), '10810');
+    expect(asciiDigits('1۵0٠'), '1500');
+    expect(asciiDigits(' 10810 '), '10810');
+    const formatter = AsciiDigitsFormatter();
+    final typed = formatter.formatEditUpdate(
+      TextEditingValue.empty,
+      const TextEditingValue(
+        text: '۱۵۰۰',
+        selection: TextSelection.collapsed(offset: 4),
+      ),
+    );
+    expect(typed.text, '1500');
+    expect(typed.selection.end, 4);
+  });
+
   test('formats sizes', () {
     String plain(String s) => s.replaceAll(RegExp('[\u2066\u2069]'), '');
     expect(plain(formatBytes(512)), '512 B');

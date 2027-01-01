@@ -4,6 +4,7 @@
 /// the Solar Hijri (Jalali) calendar.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
@@ -39,6 +40,41 @@ String formatRate(int bytesPerSecond) {
 /// Keeps "694 KB/s" in this order inside right-to-left text (a Unicode
 /// left-to-right isolate).
 String ltr(String s) => '\u2066$s\u2069';
+
+/// The digits of [text] as 0-9: Persian and Arabic-Indic digits, which a
+/// Persian or Arabic keyboard types, become ASCII, and everything else
+/// (spaces, dashes, letters) is dropped.
+String asciiDigits(String text) => text.runes
+    .map((rune) {
+      if (rune >= 0x30 && rune <= 0x39) return String.fromCharCode(rune);
+      if (rune >= 0x6F0 && rune <= 0x6F9) return '${rune - 0x6F0}';
+      if (rune >= 0x660 && rune <= 0x669) return '${rune - 0x660}';
+      return null;
+    })
+    .whereType<String>()
+    .join();
+
+/// For a numeric field (a port, an MTU, a code): keeps the digits of what
+/// is typed or pasted, in any of the three digit sets, as 0-9.
+class AsciiDigitsFormatter extends TextInputFormatter {
+  const AsciiDigitsFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = asciiDigits(newValue.text);
+    if (text == newValue.text) return newValue;
+    // The cursor stays after the same digits it followed.
+    final end = newValue.selection.end.clamp(0, newValue.text.length);
+    final cursor = asciiDigits(newValue.text.substring(0, end)).length;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: cursor),
+    );
+  }
+}
 
 /// Folds text for a search field: lower case, trimmed, and the letters a
 /// Persian keyboard and an Arabic one write differently made one, so a name

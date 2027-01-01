@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../app_settings.dart';
 import '../core/core_api.dart';
@@ -277,7 +276,7 @@ class _SwitchThresholdDialogState extends State<_SwitchThresholdDialog> {
         autofocus: true,
         textDirection: TextDirection.ltr,
         keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        inputFormatters: const [AsciiDigitsFormatter()],
         decoration: InputDecoration(
           suffixText: '%',
           helperText: l.switchThresholdHint,
