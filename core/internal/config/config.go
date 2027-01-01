@@ -584,7 +584,12 @@ func Load(path string) (cfg Config, created bool, err error) {
 	cfg.Routing.Direct = nil
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&cfg); err != nil {
+	if err := dec.Decode(&cfg); err == nil && dec.More() {
+		// A whole config and then more data (a second object, a broken
+		// tail): the file as a whole is not JSON, and the tail must not
+		// be silently dropped the next time the file is rewritten.
+		return recoverCorrupt(path, data, errors.New("unexpected data after the config object"))
+	} else if err != nil {
 		// A setting this build no longer has (or a typo) is dropped with a
 		// warning and the file is rewritten without it.
 		if !strings.HasPrefix(err.Error(), "json: unknown field") {

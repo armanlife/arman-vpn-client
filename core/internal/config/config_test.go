@@ -427,7 +427,12 @@ func TestAppDir(t *testing.T) {
 // JSON) no longer stops the program: it starts with the defaults and keeps
 // the broken file beside it.
 func TestLoadRecoversFromACorruptFile(t *testing.T) {
-	for name, content := range map[string]string{"empty": "", "cut short": `{"proxy": {"listen": "127.0`} {
+	for name, content := range map[string]string{
+		"empty":          "",
+		"cut short":      `{"proxy": {"listen": "127.0`,
+		"trailing data":  "{\"proxy\": {\"listen\": \"127.0.0.1:9999\"}}\n{\"proxy\": {}}",
+		"trailing trash": "{\"proxy\": {\"listen\": \"127.0.0.1:9999\"}}\ngarbage",
+	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), FileName)
 			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
