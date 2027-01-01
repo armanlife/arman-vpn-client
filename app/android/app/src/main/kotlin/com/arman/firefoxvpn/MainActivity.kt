@@ -3,6 +3,7 @@ package com.arman.firefoxvpn
 import android.Manifest
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
@@ -13,6 +14,7 @@ import android.graphics.Canvas
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -23,6 +25,14 @@ import android.provider.OpenableColumns
 import android.service.quicksettings.TileService
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
@@ -44,10 +54,17 @@ class MainActivity : FlutterActivity() {
     private var pendingSave: Pair<ByteArray, Result>? = null
     // A backup being picked to open.
     private var pendingOpen: Result? = null
+    // Android TV text-editor proxy state (see TextEditorProxyView).
+    private var textEditorActive = false
+    private var textEditorProxy: TextEditorProxyView? = null
+    private var imeLeakRestartBudget = 0
+    private var lastImeLeakRestartUptime = 0L
+    private var consumedLeakedKeyDownCode: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         holdPhoneUpright(resources.configuration)
         super.onCreate(savedInstanceState)
+        if (isTv(resources.configuration)) installTextEditorProxy()
         removeOtherCards()
     }
 
@@ -100,6 +117,117 @@ class MainActivity : FlutterActivity() {
     /** Whether this is a TV (Android TV, Google TV), worked with a remote. */
     private fun isTv(config: Configuration) =
         config.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION
+
+    /**
+     * Proxy view for Android TV devices whose InputMethodManagerService sets
+     * `config_preventImeStartupUnlessTextEditor=true` (Chromecast with Google TV,
+     * Philips/TCL Google TVs, etc.). FlutterView does not override
+     * `onCheckIsTextEditor()`, so IMMS answers `startInput` with `NO_EDITOR`
+     * and leaves the visible keyboard without a bound key session — causing
+     * D-pad arrows to stay in the Flutter field instead of navigating the
+     * keyboard.
+     *
+     * Placed as a 1x1 focusable child of FlutterView (`FOCUS_AFTER_DESCENDANTS`),
+     * it reports `onCheckIsTextEditor()` from the Dart focus state, forwards
+     * `onCreateInputConnection` to FlutterView, and vouches for FlutterView in
+     * `checkInputConnectionProxy`.
+     */
+    private inner class TextEditorProxyView(
+        context: Context,
+        private val flutterView: View,
+    ) : View(context) {
+        init {
+            isFocusable = true
+            isFocusableInTouchMode = true
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        override fun onCheckIsTextEditor(): Boolean = textEditorActive
+
+        override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
+            flutterView.onCreateInputConnection(outAttrs)
+
+        override fun checkInputConnectionProxy(view: View): Boolean = view === flutterView
+    }
+
+    private fun flutterView(): View? = findViewById(FLUTTER_VIEW_ID)
+
+    private fun installTextEditorProxy() {
+        if (textEditorProxy != null) return
+        val view = flutterView() as? ViewGroup ?: return
+        view.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        val proxy = TextEditorProxyView(this, view)
+        view.addView(proxy, FrameLayout.LayoutParams(1, 1))
+        if (view.isFocused) proxy.requestFocus()
+        textEditorProxy = proxy
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (consumeLeakedImeNavigationKey(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun isImeVisible(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+        }
+        return false
+    }
+
+    private fun ensureProxyAndRestartInput() {
+        installTextEditorProxy()
+        val view = flutterView()
+        val proxy = textEditorProxy
+        if (proxy != null && !proxy.hasFocus()) {
+            proxy.requestFocus()
+            view?.post {
+                if (textEditorActive) {
+                    getSystemService(InputMethodManager::class.java)?.restartInput(view)
+                }
+            }
+        } else if (view != null) {
+            getSystemService(InputMethodManager::class.java)?.restartInput(view)
+        }
+    }
+
+    /**
+     * When the on-screen keyboard is visible with a bound IME session, Android's
+     * ImeInputStage consumes D-pad keys before they reach the Activity. If one
+     * still arrives here while a text field is focused, rebind the IME via
+     * `restartInput` (within a small budget per focus) and swallow the leaked
+     * event so Flutter focus does not wander behind the stuck keyboard.
+     */
+    private fun consumeLeakedImeNavigationKey(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP && consumedLeakedKeyDownCode == event.keyCode) {
+            consumedLeakedKeyDownCode = null
+            return true
+        }
+        if (!textEditorActive || textEditorProxy == null) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0 && consumedLeakedKeyDownCode == event.keyCode) {
+            return true
+        }
+        if (imeLeakRestartBudget <= 0) return false
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_CENTER -> Unit
+            else -> return false
+        }
+        if (!isImeVisible()) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val now = SystemClock.uptimeMillis()
+            if (now - lastImeLeakRestartUptime >= IME_LEAK_RESTART_MIN_INTERVAL_MS) {
+                lastImeLeakRestartUptime = now
+                imeLeakRestartBudget--
+                ensureProxyAndRestartInput()
+            }
+            consumedLeakedKeyDownCode = event.keyCode
+            return true
+        }
+        return false
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -258,6 +386,18 @@ class MainActivity : FlutterActivity() {
                 // The phone's main processor type (arm64-v8a, armeabi-v7a, ...).
                 "abi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "")
                 "isTv" -> result.success(isTv(resources.configuration))
+                "setTextEditor" -> {
+                    val active = call.argument<Boolean>("active") == true
+                    val becameActive = active && !textEditorActive
+                    textEditorActive = active
+                    if (!active) consumedLeakedKeyDownCode = null
+                    if (becameActive) {
+                        imeLeakRestartBudget = IME_LEAK_RESTART_BUDGET
+                        consumedLeakedKeyDownCode = null
+                        ensureProxyAndRestartInput()
+                    }
+                    result.success(null)
+                }
                 "routingCountries" -> inBackground(result) { routingCountries() }
                 "openUrl" -> {
                     val url = call.argument<String>("url") ?: ""
@@ -457,6 +597,8 @@ class MainActivity : FlutterActivity() {
         private const val SAVE_REQUEST = 8
         private const val OPEN_REQUEST = 9
         private const val MAX_OPEN_BYTES = 16 * 1024 * 1024
+        private const val IME_LEAK_RESTART_BUDGET = 2
+        private const val IME_LEAK_RESTART_MIN_INTERVAL_MS = 1000L
     }
 
     /** The service's notification needs this on Android 13 and later. */

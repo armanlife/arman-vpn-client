@@ -250,6 +250,18 @@ class AndroidCore {
   /// "press" rather than "tap". Read at start ([loadMode]).
   static bool isTv = false;
 
+  /// Reports whether a Flutter text field holds focus so Android TV's
+  /// text-editor proxy reports `onCheckIsTextEditor() == true`.
+  static Future<void> setTextEditor(bool active) async {
+    try {
+      await _channel.invokeMethod<void>('setTextEditor', {'active': active});
+    } on PlatformException {
+      // Older Android hosts ignore this.
+    } on MissingPluginException {
+      // Tests do not register the platform channel unless mocked.
+    }
+  }
+
   /// Whether the notification shows the speed (CoreService.kt reads it).
   static final showSpeed = ValueNotifier<bool>(false);
 
