@@ -45,6 +45,10 @@ type TunStatus struct {
 	// ProgramsSupported: programs can skip the VPN here (tun.programs; the
 	// TUN service finds each connection's program on Windows and Linux).
 	ProgramsSupported bool `json:"programs_supported"`
+	// InstalledProgramsSupported: the applications installed on this
+	// computer can be listed, for the TUN settings' choice of programs
+	// (Windows only; GET /api/tun/installed).
+	InstalledProgramsSupported bool `json:"installed_programs_supported"`
 	// RefusedUDP is the last program whose UDP that looks like a call or a
 	// game the running TUN refused (Mozilla does not carry its port), while
 	// it is not in tun.programs: the app offers to send it directly.
@@ -70,6 +74,18 @@ var tunProgramsSupported = runtime.GOOS == "windows" || runtime.GOOS == "linux"
 type RunningProgram struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
+}
+
+// InstalledProgram is an application installed on this computer (GET
+// /api/tun/installed): its name for people, its executable's file name,
+// which tun.programs takes, and the executable's path.
+type InstalledProgram struct {
+	Name string `json:"name"`
+	Exe  string `json:"exe"`
+	Path string `json:"path"`
+	// Icon is the executable's 32 pixel PNG, base64 encoded, when it has
+	// one the shell can read; the app shows a generic mark otherwise.
+	Icon string `json:"icon,omitempty"`
 }
 
 // TUN states.
@@ -262,6 +278,7 @@ func (d *Daemon) tunStatus(cfg config.Config) *TunStatus {
 	d.tun.mu.Unlock()
 	s.Installed = d.TunInstalled != nil && d.TunInstalled()
 	s.ProgramsSupported = tunProgramsSupported
+	s.InstalledProgramsSupported = d.InstalledPrograms != nil
 	// Once it skips the VPN, by name or by a pattern, there is nothing left
 	// to offer.
 	if s.State == TunOn && !slices.ContainsFunc(programs, func(p config.TunProgram) bool {

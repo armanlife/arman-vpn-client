@@ -494,6 +494,25 @@ func (s *dashboardServer) handleTunPrograms(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, map[string][]RunningProgram{"programs": programs})
 }
 
+// handleTunInstalledPrograms lists the applications installed on the
+// computer, for the TUN settings' choice of programs that skip the VPN;
+// only the desktop app's core on Windows has the list.
+func (s *dashboardServer) handleTunInstalledPrograms(w http.ResponseWriter, r *http.Request) {
+	if s.d.InstalledPrograms == nil || !s.d.TunSupported {
+		writeError(w, http.StatusNotFound, "the programs installed here are not listed")
+		return
+	}
+	apps, err := s.d.InstalledPrograms()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if apps == nil {
+		apps = []InstalledProgram{}
+	}
+	writeJSON(w, http.StatusOK, map[string][]InstalledProgram{"apps": apps})
+}
+
 func (s *dashboardServer) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 	cfg := s.d.config()
 	required := cfg.Dashboard.Username != "" || s.d.tokenOnly.Load()

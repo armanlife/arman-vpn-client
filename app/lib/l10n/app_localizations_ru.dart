@@ -1863,6 +1863,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get addRunningProgram => 'Из запущенных программ';
 
   @override
+  String get addInstalledProgram => 'Из установленных программ…';
+
+  @override
+  String get installedProgramsHint =>
+      'Приложения, установленные на этом компьютере. Обновите список после установки нового.';
+
+  @override
+  String get installedProgramsEmpty => 'Установленные программы не найдены.';
+
+  @override
+  String get refreshInstalledPrograms => 'Обновить список';
+
+  @override
   String get addProgramFile => 'Выбрать файл…';
 
   @override

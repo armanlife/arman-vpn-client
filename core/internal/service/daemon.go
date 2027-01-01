@@ -191,6 +191,11 @@ type Daemon struct {
 	// (GET /api/tun/programs); nil where there is none to make (only the
 	// desktop app's core on Windows and Linux lists them).
 	RunningPrograms func() ([]RunningProgram, error)
+	// InstalledPrograms lists the applications installed on this computer,
+	// for the TUN settings' choice of programs that skip the VPN
+	// (GET /api/tun/installed); nil where there is none to make (only the
+	// desktop app's core on Windows lists them).
+	InstalledPrograms func() ([]InstalledProgram, error)
 	// Updater installs new versions of the desktop app (update.go); nil
 	// when this copy does not update itself (update.Supported).
 	Updater *update.Manager

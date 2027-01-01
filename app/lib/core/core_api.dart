@@ -564,6 +564,17 @@ class CoreApi {
     ];
   }
 
+  /// The applications installed on the computer, for the TUN settings'
+  /// choice of programs that skip the VPN (the Windows desktop app's core
+  /// only).
+  Future<List<InstalledProgram>> installedPrograms() async {
+    final j = await _json('GET', '/api/tun/installed');
+    return [
+      for (final p in (j['apps'] as List<Object?>? ?? const []))
+        if (p is Map<String, Object?>) InstalledProgram.fromJson(p),
+    ];
+  }
+
   /// Resolves the core's own names through [servers] and the system DNS.
   Future<List<DnsTestHost>> testDns(List<String> servers) async {
     final j = await _json('POST', '/api/dns/test', {'servers': servers}, _slow);

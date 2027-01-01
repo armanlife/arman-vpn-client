@@ -54,6 +54,37 @@ func TestTheRunningProgramsComeFromTheDesktopCore(t *testing.T) {
 	}
 }
 
+// The applications installed come only from the desktop app's core on
+// Windows, which lists them; elsewhere the API has none to show.
+func TestTheInstalledProgramsComeFromTheDesktopCore(t *testing.T) {
+	d := newTestDaemon(t)
+	c := newDashboardClient(t, d)
+	if rec := c.do("GET", "/api/tun/installed", nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("without the TUN mode: %d %s", rec.Code, rec.Body)
+	}
+	d.TunSupported = true
+	d.InstalledPrograms = func() ([]InstalledProgram, error) {
+		return []InstalledProgram{{Name: "Google Chrome", Exe: "chrome.exe", Path: `C:\Program Files\Google\Chrome\Application\chrome.exe`}}, nil
+	}
+	if s := status(t, d); s == nil || !s.InstalledProgramsSupported {
+		t.Fatalf("status does not offer the installed programs: %+v", s)
+	}
+	rec := c.do("GET", "/api/tun/installed", nil)
+	var got struct{ Apps []InstalledProgram }
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil ||
+		!slices.Equal(got.Apps, []InstalledProgram{{Name: "Google Chrome", Exe: "chrome.exe", Path: `C:\Program Files\Google\Chrome\Application\chrome.exe`}}) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	d.InstalledPrograms = func() ([]InstalledProgram, error) { return nil, nil }
+	if rec := c.do("GET", "/api/tun/installed", nil); rec.Body.String() != "{\"apps\":[]}\n" {
+		t.Fatalf("none installed: %s", rec.Body)
+	}
+	d.InstalledPrograms = nil
+	if s := status(t, d); s == nil || s.InstalledProgramsSupported {
+		t.Fatalf("status offers programs neither listed: %+v", s)
+	}
+}
+
 // The program whose call the TUN refused shows while the TUN is on and the
 // program does not skip the VPN: once the settings send it directly (by its
 // name, or by a pattern) it is gone, and the TUN going off forgets it.
