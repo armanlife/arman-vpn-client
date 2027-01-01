@@ -27,6 +27,34 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   }
 }
 
+// Flutter 3.50's Impeller OpenGLES renderer cannot link its samplerExternal
+// shader on the NVIDIA 390 driver (the last driver for Fermi cards such as
+// the GeForce GT 430), so no frame is drawn and the window, which is shown
+// on the first frame, never opens. Skia OpenGL still uses the GPU. The
+// software renderer also draws with Skia, and Impeller text aborts on it
+// (flutter/flutter#196905).
+static gboolean flutter_use_skia_renderer() {
+  const gchar* renderer = g_getenv("FLUTTER_LINUX_RENDERER");
+  if (renderer != nullptr && g_ascii_strcasecmp(renderer, "software") == 0) {
+    return TRUE;
+  }
+
+  g_autofree gchar* version = nullptr;
+  if (!g_file_get_contents("/proc/driver/nvidia/version", &version, nullptr,
+                           nullptr)) {
+    return FALSE;
+  }
+  const gchar* module = g_strstr_len(version, -1, "Kernel Module");
+  if (module == nullptr) {
+    return FALSE;
+  }
+  module += sizeof("Kernel Module") - 1;
+  while (g_ascii_isspace(*module)) {
+    module++;
+  }
+  return g_str_has_prefix(module, "390.");
+}
+
 // Implements GApplication::activate. A second launch activates the running
 // copy, which brings its window up.
 static void my_application_activate(GApplication* application) {
@@ -76,6 +104,9 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_geometry_hints(window, nullptr, &geometry, GDK_HINT_MIN_SIZE);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  if (flutter_use_skia_renderer()) {
+    fl_dart_project_set_enable_impeller(project, FALSE);
+  }
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 
